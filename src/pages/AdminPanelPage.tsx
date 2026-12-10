@@ -27,7 +27,7 @@ export default function AdminPanelPage() {
         <article className="admin-card">
           <span>01</span>
           <h2>Productos</h2>
-          <p>Añade, modifica y elimina los embutidos de la tienda.</p>
+          <p>Añade, modifica y gestiona los embutidos de la tienda.</p>
           <button onClick={() => navigate("/admin/productos")}>
             Gestionar productos →
           </button>
@@ -44,7 +44,9 @@ export default function AdminPanelPage() {
           <span>03</span>
           <h2>Pedidos</h2>
           <p>Consulta y gestiona los pedidos de tus clientes.</p>
-          <button disabled>Próximamente</button>
+          <button onClick={() => navigate("/admin/pedidos")}>
+            Gestionar pedidos →
+          </button>
         </article>
 
         <article className="admin-card">
@@ -57,4 +59,3 @@ export default function AdminPanelPage() {
     </main>
   );
 }
-

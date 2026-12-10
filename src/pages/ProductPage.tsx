@@ -1,19 +1,81 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import ProductCard from "../components/ProductCard";
 import { formatPrice } from "../data/products";
 import { useCart } from "../context/CartContext";
 import { useProducts } from "../hooks/useProducts";
+import { supabase } from "../lib/supabase";
+
+type GalleryImage = {
+  id: string;
+  image_url: string;
+  alt_text: string | null;
+};
 
 export default function ProductPage() {
   const { slug } = useParams();
   const { products, loading, error } = useProducts();
   const { addItem } = useCart();
 
+  const product = products.find((item) => item.slug === slug);
+
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [gallery, setGallery] = useState<GalleryImage[]>([]);
+  const [selectedImage, setSelectedImage] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadGallery() {
+      if (!product) {
+        setGallery([]);
+        setSelectedImage("");
+        return;
+      }
+
+      const { data, error: galleryError } = await supabase
+        .from("product_images")
+        .select("id, image_url, alt_text")
+        .eq("product_id", product.id)
+        .order("sort_order", { ascending: true });
+
+      if (cancelled) return;
+
+      const additionalImages = galleryError ? [] : data ?? [];
+
+      const allImages: GalleryImage[] = [];
+
+      if (product.image_url) {
+        allImages.push({
+          id: "main-image",
+          image_url: product.image_url,
+          alt_text: product.name,
+        });
+      }
+
+      for (const image of additionalImages) {
+        if (
+          !allImages.some(
+            (existing) => existing.image_url === image.image_url
+          )
+        ) {
+          allImages.push(image);
+        }
+      }
+
+      setGallery(allImages);
+      setSelectedImage(allImages[0]?.image_url ?? "");
+    }
+
+    loadGallery();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [product?.id, product?.image_url, product?.name]);
 
   if (loading) {
     return <main className="not-found"><p>Cargando producto...</p></main>;
@@ -22,8 +84,6 @@ export default function ProductPage() {
   if (error) {
     return <main className="not-found"><p>{error}</p></main>;
   }
-
-  const product = products.find((item) => item.slug === slug);
 
   if (!product) {
     return (
@@ -67,15 +127,51 @@ export default function ProductPage() {
 
       <div className="product-detail">
         <div className="product-detail-image">
-          {product.image_url ? (
-            <img src={product.image_url} alt={product.name} />
+          {selectedImage ? (
+            <img src={selectedImage} alt={product.name} />
           ) : (
             <div className="product-image-placeholder">
               <span>LA ARTESA</span>
             </div>
           )}
+
           {product.badge && (
             <span className="product-badge">{product.badge}</span>
+          )}
+
+          {gallery.length > 1 && (
+            <div
+              className="product-gallery-thumbnails"
+              aria-label="Fotografías del producto"
+            >
+              {gallery.map((image, index) => (
+                <button
+                  key={image.id}
+                  type="button"
+                  className={
+                    selectedImage === image.image_url
+                      ? "product-gallery-thumbnail active"
+                      : "product-gallery-thumbnail"
+                  }
+                  onClick={() => setSelectedImage(image.image_url)}
+                  aria-label={`Ver fotografía ${index + 1}`}
+                  aria-pressed={selectedImage === image.image_url}
+                >
+                  <img
+                    src={image.image_url}
+                    alt={image.alt_text ?? `${product.name}, fotografía ${index + 1}`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {gallery.length > 1 && (
+            <small className="product-gallery-count">
+              {gallery.findIndex((image) => image.image_url === selectedImage) + 1}
+              {" / "}
+              {gallery.length} fotografías
+            </small>
           )}
         </div>
 

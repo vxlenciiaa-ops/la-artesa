@@ -3,13 +3,24 @@ import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import { formatPrice } from "../data/products";
 import { useCart } from "../context/CartContext";
+import { supabase } from "../lib/supabase";
 
 const SHIPPING = 5.9;
 
 export default function CartPage() {
-  const { items, subtotal, updateQuantity, removeItem } = useCart();
+  const {
+    items,
+    subtotal,
+    updateQuantity,
+    removeItem,
+    clearCart,
+  } = useCart();
+
   const [step, setStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -28,13 +39,65 @@ export default function CartPage() {
   const setField = (field: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
 
+  async function handleSubmitOrder() {
+    if (submitting || items.length === 0) return;
+
+    setSubmitting(true);
+    setSubmitError("");
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        "create-order",
+        {
+          body: {
+            customer: form,
+            items: items.map(({ variant, quantity }) => ({
+              variant_id: variant.id,
+              quantity,
+            })),
+          },
+        }
+      );
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      if (!data?.success || !data?.order_number) {
+        throw new Error(data?.error || "No se pudo confirmar el pedido.");
+      }
+
+      setOrderNumber(data.order_number);
+      clearCart();
+      setSubmitted(true);
+    } catch (error) {
+      console.error("Error al crear el pedido:", error);
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Ha ocurrido un error al crear el pedido."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (submitted) {
     return (
       <main className="checkout-confirmation">
         <span className="confirmation-icon">✓</span>
-        <span className="eyebrow">DEMO COMPLETADA</span>
-        <h1>Así de bien<br />podría empezar.</h1>
-        <p>No se ha enviado ningún pedido ni se ha realizado ningún pago.</p>
+        <span className="eyebrow">PEDIDO REGISTRADO</span>
+        <h1>¡Gracias por tu compra!</h1>
+        <p>
+          Tu pedido se ha registrado correctamente en La Artesa.
+        </p>
+        <p>
+          Número de pedido: <strong>{orderNumber}</strong>
+        </p>
+        <p>
+          Tu pedido está pendiente de pago. Todavía no se ha realizado ningún
+          cobro.
+        </p>
         <Link className="button button-dark" to="/catalogo">
           Volver a la tienda
         </Link>
@@ -46,13 +109,22 @@ export default function CartPage() {
     <main className="cart-page">
       <PageIntro
         eyebrow="TU DESPENSA"
-        title={step === 1 ? "Tu cesta" : step === 2 ? "¿Dónde lo llevamos?" : "Repasa tu compra"}
+        title={
+          step === 1
+            ? "Tu cesta"
+            : step === 2
+              ? "¿Dónde lo llevamos?"
+              : "Repasa tu compra"
+        }
         text="Una buena elección merece llegar bien a la mesa."
       />
 
       <div className="demo-notice">
         <span>i</span>
-        <p><strong>Modo demostración.</strong> Todavía no se recogen pedidos ni se realizan pagos.</p>
+        <p>
+          <strong>Pago todavía no disponible.</strong> Podrás registrar tu
+          pedido, pero no se realizará ningún cobro online.
+        </p>
       </div>
 
       <div className="checkout-steps">
@@ -95,7 +167,9 @@ export default function CartPage() {
                     </Link>
 
                     <div className="cart-item-info">
-                      <span className="product-category">{product.category}</span>
+                      <span className="product-category">
+                        {product.category}
+                      </span>
                       <Link
                         to={`/producto/${product.slug}`}
                         className="cart-item-title"
@@ -114,20 +188,26 @@ export default function CartPage() {
                     <div className="cart-item-controls">
                       <div className="quantity-control">
                         <button
-                          onClick={() => updateQuantity(variant.id, quantity - 1)}
+                          onClick={() =>
+                            updateQuantity(variant.id, quantity - 1)
+                          }
                           aria-label={`Restar ${product.name}`}
                         >
                           −
                         </button>
                         <span>{quantity}</span>
                         <button
-                          onClick={() => updateQuantity(variant.id, quantity + 1)}
+                          onClick={() =>
+                            updateQuantity(variant.id, quantity + 1)
+                          }
                           aria-label={`Añadir ${product.name}`}
                         >
                           +
                         </button>
                       </div>
-                      <strong>{formatPrice(variant.price * quantity)}</strong>
+                      <strong>
+                        {formatPrice(variant.price * quantity)}
+                      </strong>
                     </div>
                   </article>
                 ))}
@@ -147,55 +227,113 @@ export default function CartPage() {
                 }}
               >
                 <div className="form-section-title">
-                  <span>01</span><h2>Datos de contacto</h2>
+                  <span>01</span>
+                  <h2>Datos de contacto</h2>
                 </div>
 
                 <div className="form-grid">
                   <label className="form-field full">
                     <span>Nombre y apellidos *</span>
-                    <input required autoComplete="name" value={form.name} onChange={(e) => setField("name", e.target.value)} />
+                    <input
+                      required
+                      autoComplete="name"
+                      value={form.name}
+                      onChange={(e) => setField("name", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field">
                     <span>Correo electrónico *</span>
-                    <input required type="email" autoComplete="email" value={form.email} onChange={(e) => setField("email", e.target.value)} />
+                    <input
+                      required
+                      type="email"
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={(e) => setField("email", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field">
                     <span>Teléfono *</span>
-                    <input required type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
+                    <input
+                      required
+                      type="tel"
+                      autoComplete="tel"
+                      value={form.phone}
+                      onChange={(e) => setField("phone", e.target.value)}
+                    />
                   </label>
                 </div>
 
                 <div className="form-section-title address-title">
-                  <span>02</span><h2>Dirección de entrega</h2>
+                  <span>02</span>
+                  <h2>Dirección de entrega</h2>
                 </div>
 
                 <div className="form-grid">
                   <label className="form-field full">
                     <span>Dirección *</span>
-                    <input required autoComplete="street-address" value={form.address} onChange={(e) => setField("address", e.target.value)} />
+                    <input
+                      required
+                      autoComplete="street-address"
+                      value={form.address}
+                      onChange={(e) => setField("address", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field">
                     <span>Código postal *</span>
-                    <input required autoComplete="postal-code" inputMode="numeric" value={form.postalCode} onChange={(e) => setField("postalCode", e.target.value)} />
+                    <input
+                      required
+                      autoComplete="postal-code"
+                      inputMode="numeric"
+                      value={form.postalCode}
+                      onChange={(e) => setField("postalCode", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field">
                     <span>Localidad *</span>
-                    <input required autoComplete="address-level2" value={form.city} onChange={(e) => setField("city", e.target.value)} />
+                    <input
+                      required
+                      autoComplete="address-level2"
+                      value={form.city}
+                      onChange={(e) => setField("city", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field full">
                     <span>Provincia *</span>
-                    <input required autoComplete="address-level1" value={form.province} onChange={(e) => setField("province", e.target.value)} />
+                    <input
+                      required
+                      autoComplete="address-level1"
+                      value={form.province}
+                      onChange={(e) => setField("province", e.target.value)}
+                    />
                   </label>
+
                   <label className="form-field full">
                     <span>Nota para la entrega (opcional)</span>
-                    <textarea rows={3} value={form.notes} onChange={(e) => setField("notes", e.target.value)} />
+                    <textarea
+                      rows={3}
+                      value={form.notes}
+                      onChange={(e) => setField("notes", e.target.value)}
+                    />
                   </label>
                 </div>
 
-                <button className="text-link form-back" type="button" onClick={() => setStep(1)}>
+                <button
+                  className="text-link form-back"
+                  type="button"
+                  onClick={() => setStep(1)}
+                >
                   ← Volver a la cesta
                 </button>
-                <button className="button button-dark checkout-continue" type="submit">
+
+                <button
+                  className="button button-dark checkout-continue"
+                  type="submit"
+                >
                   Revisar compra <span>→</span>
                 </button>
               </form>
@@ -204,39 +342,73 @@ export default function CartPage() {
             {step === 3 && (
               <div className="review-panel">
                 <div className="form-section-title">
-                  <span>01</span><h2>Datos de entrega</h2>
-                  <button className="text-link" onClick={() => setStep(2)}>Editar</button>
+                  <span>01</span>
+                  <h2>Datos de entrega</h2>
+                  <button className="text-link" onClick={() => setStep(2)}>
+                    Editar
+                  </button>
                 </div>
 
                 <p>
-                  {form.name}<br />
-                  {form.address}<br />
-                  {form.postalCode} {form.city}, {form.province}<br />
+                  {form.name}
+                  <br />
+                  {form.address}
+                  <br />
+                  {form.postalCode} {form.city}, {form.province}
+                  <br />
                   {form.email} · {form.phone}
                 </p>
 
-                {form.notes && <p><strong>Nota:</strong> {form.notes}</p>}
+                {form.notes && (
+                  <p>
+                    <strong>Nota:</strong> {form.notes}
+                  </p>
+                )}
 
                 <div className="form-section-title review-items-title">
-                  <span>02</span><h2>Tu selección</h2>
-                  <button className="text-link" onClick={() => setStep(1)}>Editar</button>
+                  <span>02</span>
+                  <h2>Tu selección</h2>
+                  <button className="text-link" onClick={() => setStep(1)}>
+                    Editar
+                  </button>
                 </div>
 
                 {items.map(({ product, variant, quantity }) => (
                   <div className="review-item" key={variant.id}>
-                    <span>{quantity} × {product.name} ({variant.name})</span>
-                    <strong>{formatPrice(variant.price * quantity)}</strong>
+                    <span>
+                      {quantity} × {product.name} ({variant.name})
+                    </span>
+                    <strong>
+                      {formatPrice(variant.price * quantity)}
+                    </strong>
                   </div>
                 ))}
 
-                <button className="text-link form-back" onClick={() => setStep(2)}>
+                <button
+                  className="text-link form-back"
+                  onClick={() => setStep(2)}
+                >
                   ← Volver a los datos
                 </button>
-                <button className="button button-dark checkout-continue" onClick={() => setSubmitted(true)}>
-                  Finalizar demostración <span>→</span>
+
+                {submitError && (
+                  <p role="alert" className="checkout-error">
+                    {submitError}
+                  </p>
+                )}
+
+                <button
+                  className="button button-dark checkout-continue"
+                  onClick={handleSubmitOrder}
+                  disabled={submitting}
+                >
+                  {submitting ? "Registrando pedido..." : "Confirmar pedido"}
+                  {!submitting && <span> →</span>}
                 </button>
+
                 <p className="no-payment-note">
-                  Esto es solo una vista previa. No se creará un pedido ni se procesará ningún pago.
+                  El pedido quedará registrado pendiente de pago. No se
+                  realizará ningún cobro.
                 </p>
               </div>
             )}
@@ -244,13 +416,24 @@ export default function CartPage() {
 
           <aside className="order-summary">
             <h2>Resumen</h2>
+
             <div className="summary-row">
-              <span>Productos · {items.reduce((count, item) => count + item.quantity, 0)}</span>
+              <span>
+                Productos ·{" "}
+                {items.reduce((count, item) => count + item.quantity, 0)}
+              </span>
               <strong>{formatPrice(subtotal)}</strong>
             </div>
+
             <div className="summary-row">
               <span>Envío</span>
-              <strong>{shipping === 0 ? (subtotal >= 60 ? "Gratis" : "—") : formatPrice(shipping)}</strong>
+              <strong>
+                {shipping === 0
+                  ? subtotal >= 60
+                    ? "Gratis"
+                    : "—"
+                  : formatPrice(shipping)}
+              </strong>
             </div>
 
             {subtotal > 0 && subtotal < 60 && (
@@ -258,17 +441,25 @@ export default function CartPage() {
                 <div>
                   <span
                     className="shipping-progress-fill"
-                    style={{ width: `${Math.min((subtotal / 60) * 100, 100)}%` }}
+                    style={{
+                      width: `${Math.min((subtotal / 60) * 100, 100)}%`,
+                    }}
                   />
                 </div>
-                <small>Te faltan {formatPrice(60 - subtotal)} para el envío gratis</small>
+                <small>
+                  Te faltan {formatPrice(60 - subtotal)} para el envío gratis
+                </small>
               </div>
             )}
 
             <div className="summary-total">
-              <span>Total</span><strong>{formatPrice(total)}</strong>
+              <span>Total</span>
+              <strong>{formatPrice(total)}</strong>
             </div>
-            <small className="tax-note">IVA incluido · Envío previsto a toda España</small>
+
+            <small className="tax-note">
+              IVA incluido · Envío previsto a toda España
+            </small>
 
             {step === 1 && (
               <button
@@ -281,7 +472,7 @@ export default function CartPage() {
             )}
 
             <div className="summary-safe">
-              <span>♧</span> Compra de demostración, sin cobros reales
+              <span>♧</span> Pedido pendiente de pago
             </div>
           </aside>
         </div>

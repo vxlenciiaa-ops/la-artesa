@@ -1,12 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { formatPrice } from "../data/products";
+import ProductImagesManager from "../components/ProductImagesManager";
 
 type Category = {
   id: string;
   name: string;
   slug: string;
+  description: string | null;
+  active: boolean;
+};
+
+type ProductVariant = {
+  id: string;
+  name: string;
+  price: number;
+  approx_weight_grams: number | null;
   active: boolean;
 };
 
@@ -16,13 +26,18 @@ type Product = {
   slug: string;
   active: boolean;
   image_url: string | null;
+  description: string | null;
+  category_id: string | null;
   categories: { name: string }[] | null;
-  product_variants: {
-    id: string;
-    name: string;
-    price: number;
-    active: boolean;
-  }[];
+  product_variants: ProductVariant[];
+};
+
+type EditableVariant = {
+  id: string | null;
+  name: string;
+  price: string;
+  weight: string;
+  active: boolean;
 };
 
 export default function AdminProductsPage() {
@@ -35,9 +50,13 @@ export default function AdminProductsPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
 
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
+  const [editCategoryName, setEditCategoryName] = useState("");
+  const [editCategoryDescription, setEditCategoryDescription] = useState("");
 
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -46,6 +65,12 @@ export default function AdminProductsPage() {
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+
+  const [editName, setEditName] = useState("");
+  const [editCategoryId, setEditCategoryId] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editVariants, setEditVariants] = useState<EditableVariant[]>([]);
 
   async function loadData() {
     setLoading(true);
@@ -60,22 +85,30 @@ export default function AdminProductsPage() {
           slug,
           active,
           image_url,
+          description,
+          category_id,
           categories ( name ),
-          product_variants ( id, name, price, active )
+          product_variants (
+            id,
+            name,
+            price,
+            approx_weight_grams,
+            active
+          )
         `)
         .order("created_at", { ascending: false }),
 
       supabase
         .from("categories")
-        .select("id, name, slug, active")
+        .select("id, name, slug, description, active")
         .order("sort_order", { ascending: true }),
     ]);
 
     if (productsResult.error || categoriesResult.error) {
       setError(
         productsResult.error?.message ??
-        categoriesResult.error?.message ??
-        "No se pudieron cargar los datos."
+          categoriesResult.error?.message ??
+          "No se pudieron cargar los datos."
       );
     } else {
       setProducts((productsResult.data ?? []) as Product[]);
@@ -99,16 +132,52 @@ export default function AdminProductsPage() {
       .replace(/^-|-$/g, "");
   }
 
-  async function handleCreateCategory(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
+  async function uploadImage(file: File) {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("La imagen no puede superar los 5 MB.");
+    }
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error("Solo se permiten imágenes JPG, PNG o WebP.");
+    }
+
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+    const path = `${crypto.randomUUID()}-${safeFileName}`;
+
+    const { error } = await supabase.storage
+      .from("product-images")
+      .upload(path, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const { data } = supabase.storage
+      .from("product-images")
+      .getPublicUrl(path);
+
+    return data.publicUrl;
+  }
+
+  async function handleCreateCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSuccess("");
 
+    const cleanName = categoryName.trim();
+    const slug = createSlug(cleanName);
+
+    if (!slug) {
+      setError("Introduce un nombre válido para la categoría.");
+      return;
+    }
+
     const { error } = await supabase.from("categories").insert({
-      name: categoryName.trim(),
-      slug: createSlug(categoryName),
+      name: cleanName,
+      slug,
       description: categoryDescription.trim() || null,
       active: true,
     });
@@ -123,6 +192,65 @@ export default function AdminProductsPage() {
     setShowCategoryForm(false);
     setSuccess("Categoría creada correctamente.");
     await loadData();
+  }
+
+  function startEditingCategory(category: Category) {
+    setEditingCategoryId(category.id);
+    setEditCategoryName(category.name);
+    setEditCategoryDescription(category.description ?? "");
+    setError("");
+    setSuccess("");
+  }
+
+  function cancelEditingCategory() {
+    setEditingCategoryId(null);
+    setEditCategoryName("");
+    setEditCategoryDescription("");
+  }
+
+  async function handleUpdateCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!editingCategoryId) return;
+
+    const cleanName = editCategoryName.trim();
+    const slug = createSlug(cleanName);
+
+    if (!slug) {
+      setError("Introduce un nombre válido para la categoría.");
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+    setSaving(true);
+
+    try {
+      const { error } = await supabase
+        .from("categories")
+        .update({
+          name: cleanName,
+          slug,
+          description: editCategoryDescription.trim() || null,
+        })
+        .eq("id", editingCategoryId);
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      setSuccess("Categoría actualizada correctamente.");
+      cancelEditingCategory();
+      await loadData();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? "No se pudo actualizar la categoría: " + err.message
+          : "Error al actualizar la categoría."
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleToggleCategory(category: Category) {
@@ -143,105 +271,237 @@ export default function AdminProductsPage() {
     await loadData();
   }
 
-  async function handleCreateProduct(
-    event: React.FormEvent<HTMLFormElement>
-  ) {
+  async function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSuccess("");
     setSaving(true);
 
-    let uploadedPath: string | null = null;
-    let imageUrl: string | null = null;
+    try {
+      let imageUrl: string | null = null;
 
-    // Subir la fotografía a Supabase Storage.
-    if (imageFile) {
-      const safeFileName = imageFile.name.replace(/[^a-zA-Z0-9.-]/g, "-");
-      uploadedPath = `${crypto.randomUUID()}-${safeFileName}`;
+      if (imageFile) {
+        imageUrl = await uploadImage(imageFile);
+      }
 
-      const { error: uploadError } = await supabase.storage
-        .from("product-images")
-        .upload(uploadedPath, imageFile, {
-          cacheControl: "3600",
-          upsert: false,
+      const { data: product, error: productError } = await supabase
+        .from("products")
+        .insert({
+          name: name.trim(),
+          slug: createSlug(name),
+          category_id: categoryId,
+          description: description.trim() || null,
+          image_url: imageUrl,
+          active: true,
+        })
+        .select("id")
+        .single();
+
+      if (productError || !product) {
+        throw new Error(
+          productError?.message ?? "No se pudo crear el producto."
+        );
+      }
+
+      const { error: variantError } = await supabase
+        .from("product_variants")
+        .insert({
+          product_id: product.id,
+          name: variantName.trim(),
+          price: Number(price),
+          approx_weight_grams: weight ? Number(weight) : null,
+          active: true,
         });
 
-      if (uploadError) {
-        setError("No se pudo subir la imagen: " + uploadError.message);
-        setSaving(false);
-        return;
+      if (variantError) {
+        await supabase.from("products").delete().eq("id", product.id);
+        throw new Error("No se pudo crear el formato: " + variantError.message);
       }
 
-      const { data: publicUrlData } = supabase.storage
-        .from("product-images")
-        .getPublicUrl(uploadedPath);
-
-      imageUrl = publicUrlData.publicUrl;
-    }
-
-    // Crear el producto.
-    const { data: product, error: productError } = await supabase
-      .from("products")
-      .insert({
-        name: name.trim(),
-        slug: createSlug(name),
-        category_id: categoryId,
-        description: description.trim() || null,
-        image_url: imageUrl,
-        active: true,
-      })
-      .select("id")
-      .single();
-
-    if (productError || !product) {
-      if (uploadedPath) {
-        await supabase.storage
-          .from("product-images")
-          .remove([uploadedPath]);
-      }
-
-      setError(productError?.message ?? "No se pudo crear el producto.");
+      setSuccess("Producto creado correctamente.");
+      setName("");
+      setCategoryId("");
+      setDescription("");
+      setVariantName("");
+      setPrice("");
+      setWeight("");
+      setImageFile(null);
+      setShowForm(false);
+      await loadData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al crear el producto."
+      );
+    } finally {
       setSaving(false);
-      return;
     }
+  }
 
-    // Crear el primer formato y su precio.
-    const { error: variantError } = await supabase
-      .from("product_variants")
-      .insert({
-        product_id: product.id,
-        name: variantName.trim(),
-        price: Number(price),
-        approx_weight_grams: weight ? Number(weight) : null,
+  function startEditing(product: Product) {
+    setEditingProductId(product.id);
+    setEditName(product.name);
+    setEditCategoryId(product.category_id ?? "");
+    setEditDescription(product.description ?? "");
+    setEditImageFile(null);
+
+    setEditVariants(
+      product.product_variants.map((variant) => ({
+        id: variant.id,
+        name: variant.name,
+        price: String(variant.price),
+        weight: variant.approx_weight_grams?.toString() ?? "",
+        active: variant.active,
+      }))
+    );
+
+    setError("");
+    setSuccess("");
+  }
+
+  function cancelEditing() {
+    setEditingProductId(null);
+    setEditImageFile(null);
+    setEditVariants([]);
+  }
+
+  function updateVariant(
+    index: number,
+    field: keyof EditableVariant,
+    value: string | boolean
+  ) {
+    setEditVariants((current) =>
+      current.map((variant, i) =>
+        i === index ? { ...variant, [field]: value } : variant
+      )
+    );
+  }
+
+  function addVariant() {
+    setEditVariants((current) => [
+      ...current,
+      {
+        id: null,
+        name: "",
+        price: "",
+        weight: "",
         active: true,
-      });
+      },
+    ]);
+  }
 
-    if (variantError) {
-      await supabase.from("products").delete().eq("id", product.id);
+  function removeNewVariant(index: number) {
+    setEditVariants((current) =>
+      current.filter((_, i) => i !== index)
+    );
+  }
 
-      if (uploadedPath) {
-        await supabase.storage
-          .from("product-images")
-          .remove([uploadedPath]);
+  async function handleUpdateProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!editingProductId) return;
+
+    setError("");
+    setSuccess("");
+    setSaving(true);
+
+    try {
+      let imageUrl: string | undefined;
+
+      if (editImageFile) {
+        imageUrl = await uploadImage(editImageFile);
       }
 
-      setError("No se pudo crear el formato: " + variantError.message);
+      const updateData: {
+        name: string;
+        slug: string;
+        category_id: string;
+        description: string | null;
+        image_url?: string;
+      } = {
+        name: editName.trim(),
+        slug: createSlug(editName),
+        category_id: editCategoryId,
+        description: editDescription.trim() || null,
+      };
+
+      if (imageUrl) {
+        updateData.image_url = imageUrl;
+      }
+
+      const { error: productError } = await supabase
+        .from("products")
+        .update(updateData)
+        .eq("id", editingProductId);
+
+      if (productError) {
+        throw new Error(
+          "No se pudo actualizar el producto: " + productError.message
+        );
+      }
+
+      for (const variant of editVariants) {
+        if (!variant.name.trim()) {
+          throw new Error("Todos los formatos deben tener un nombre.");
+        }
+
+        const numericPrice = Number(variant.price);
+        const numericWeight = variant.weight ? Number(variant.weight) : null;
+
+        if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+          throw new Error("Comprueba que todos los precios sean mayores que cero.");
+        }
+
+        if (
+          numericWeight !== null &&
+          (!Number.isFinite(numericWeight) || numericWeight <= 0)
+        ) {
+          throw new Error("Los pesos deben ser mayores que cero.");
+        }
+
+        const variantData = {
+          name: variant.name.trim(),
+          price: numericPrice,
+          approx_weight_grams: numericWeight,
+          active: variant.active,
+        };
+
+        if (variant.id) {
+          const { error: variantError } = await supabase
+            .from("product_variants")
+            .update(variantData)
+            .eq("id", variant.id);
+
+          if (variantError) {
+            throw new Error(
+              "Error al actualizar un formato: " + variantError.message
+            );
+          }
+        } else {
+          const { error: variantError } = await supabase
+            .from("product_variants")
+            .insert({
+              ...variantData,
+              product_id: editingProductId,
+            });
+
+          if (variantError) {
+            throw new Error(
+              "Error al añadir un formato: " + variantError.message
+            );
+          }
+        }
+      }
+
+      setSuccess("Producto actualizado correctamente.");
+      cancelEditing();
+      await loadData();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al actualizar el producto."
+      );
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setSuccess("Producto creado correctamente.");
-    setName("");
-    setCategoryId("");
-    setDescription("");
-    setVariantName("");
-    setPrice("");
-    setWeight("");
-    setImageFile(null);
-    setShowForm(false);
-    setSaving(false);
-
-    await loadData();
   }
 
   async function handleToggleProduct(product: Product) {
@@ -295,10 +555,7 @@ export default function AdminProductsPage() {
         </div>
 
         {showCategoryForm && (
-          <form
-            onSubmit={handleCreateCategory}
-            className="admin-login-form"
-          >
+          <form onSubmit={handleCreateCategory} className="admin-login-form">
             <h3>Nueva categoría</h3>
 
             <label className="form-field">
@@ -333,17 +590,76 @@ export default function AdminProductsPage() {
           <div className="admin-product-list">
             {categories.map((category) => (
               <article key={category.id} className="admin-product-row">
-                <div>
-                  <strong>{category.name}</strong>
-                  <p>{category.active ? "Activa" : "Inactiva"}</p>
-                </div>
+                {editingCategoryId === category.id ? (
+                  <form
+                    onSubmit={handleUpdateCategory}
+                    className="admin-login-form"
+                  >
+                    <h3>Editar categoría</h3>
 
-                <button
-                  className="button"
-                  onClick={() => handleToggleCategory(category)}
-                >
-                  {category.active ? "Desactivar" : "Activar"}
-                </button>
+                    <label className="form-field">
+                      <span>Nombre</span>
+                      <input
+                        value={editCategoryName}
+                        onChange={(e) => setEditCategoryName(e.target.value)}
+                        required
+                      />
+                    </label>
+
+                    <label className="form-field">
+                      <span>Descripción</span>
+                      <textarea
+                        value={editCategoryDescription}
+                        onChange={(e) =>
+                          setEditCategoryDescription(e.target.value)
+                        }
+                      />
+                    </label>
+
+                    <div className="detail-purchase">
+                      <button
+                        className="button button-dark"
+                        type="submit"
+                        disabled={saving}
+                      >
+                        {saving ? "Guardando..." : "Guardar categoría"}
+                      </button>
+
+                      <button
+                        className="button"
+                        type="button"
+                        onClick={cancelEditingCategory}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div>
+                      <strong>{category.name}</strong>
+                      <p>{category.description || "Sin descripción"}</p>
+                      <small>URL interna: {category.slug}</small>
+                      <p>{category.active ? "Activa" : "Inactiva"}</p>
+                    </div>
+
+                    <div>
+                      <button
+                        className="button"
+                        onClick={() => startEditingCategory(category)}
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        className="button"
+                        onClick={() => handleToggleCategory(category)}
+                      >
+                        {category.active ? "Desactivar" : "Activar"}
+                      </button>
+                    </div>
+                  </>
+                )}
               </article>
             ))}
           </div>
@@ -359,7 +675,10 @@ export default function AdminProductsPage() {
 
           <button
             className="button button-dark"
-            onClick={() => setShowForm(!showForm)}
+            onClick={() => {
+              setShowForm(!showForm);
+              cancelEditing();
+            }}
             disabled={categories.filter((item) => item.active).length === 0}
           >
             {showForm ? "Cancelar" : "+ Nuevo producto"}
@@ -414,9 +733,7 @@ export default function AdminProductsPage() {
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) =>
-                  setImageFile(e.target.files?.[0] ?? null)
-                }
+                onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
               />
               <small>JPG, PNG o WebP. Máximo 5 MB.</small>
               {imageFile && <small>Seleccionada: {imageFile.name}</small>}
@@ -427,7 +744,6 @@ export default function AdminProductsPage() {
             <label className="form-field">
               <span>Nombre del formato</span>
               <input
-                placeholder="Ej. Pieza de 500 g"
                 value={variantName}
                 onChange={(e) => setVariantName(e.target.value)}
                 required
@@ -474,37 +790,205 @@ export default function AdminProductsPage() {
           <div className="admin-product-list">
             {products.map((product) => (
               <article key={product.id} className="admin-product-row">
-                <div>
-                  {product.image_url && (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      width="80"
-                      height="80"
-                      style={{ objectFit: "cover", borderRadius: "8px" }}
-                    />
-                  )}
+                {editingProductId === product.id ? (
+                  <form
+                    onSubmit={handleUpdateProduct}
+                    className="admin-login-form"
+                  >
+                    <h3>Editar producto</h3>
 
-                  <strong>{product.name}</strong>
-                  <p>{product.categories?.[0]?.name ?? "Sin categoría"}</p>
+                    <label className="form-field">
+                      <span>Nombre</span>
+                      <input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                      />
+                    </label>
 
-                  {product.product_variants
-                    .filter((variant) => variant.active)
-                    .map((variant) => (
-                      <small key={variant.id}>
-                        {variant.name} · {formatPrice(variant.price)}
+                    <label className="form-field">
+                      <span>Categoría</span>
+                      <select
+                        value={editCategoryId}
+                        onChange={(e) => setEditCategoryId(e.target.value)}
+                        required
+                      >
+                        <option value="">Selecciona una categoría</option>
+                        {categories.map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="form-field">
+                      <span>Descripción</span>
+                      <textarea
+                        value={editDescription}
+                        onChange={(e) => setEditDescription(e.target.value)}
+                      />
+                    </label>
+
+                    <label className="form-field">
+                      <span>Cambiar fotografía (opcional)</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={(e) =>
+                          setEditImageFile(e.target.files?.[0] ?? null)
+                        }
+                      />
+                      <small>
+                        Si no seleccionas otra, se conserva la fotografía actual.
                       </small>
+                      {editImageFile && (
+                        <small>Nueva imagen: {editImageFile.name}</small>
+                      )}
+                    </label>
+
+                    <ProductImagesManager productId={product.id} />
+
+                    <h3>Formatos y precios</h3>
+
+                    {editVariants.map((variant, index) => (
+                      <div
+                        key={variant.id ?? `new-${index}`}
+                        className="admin-card"
+                      >
+                        <label className="form-field">
+                          <span>Nombre del formato</span>
+                          <input
+                            value={variant.name}
+                            onChange={(e) =>
+                              updateVariant(index, "name", e.target.value)
+                            }
+                            required
+                          />
+                        </label>
+
+                        <label className="form-field">
+                          <span>Precio (€)</span>
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={variant.price}
+                            onChange={(e) =>
+                              updateVariant(index, "price", e.target.value)
+                            }
+                            required
+                          />
+                        </label>
+
+                        <label className="form-field">
+                          <span>Peso aproximado (gramos)</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={variant.weight}
+                            onChange={(e) =>
+                              updateVariant(index, "weight", e.target.value)
+                            }
+                          />
+                        </label>
+
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={variant.active}
+                            onChange={(e) =>
+                              updateVariant(index, "active", e.target.checked)
+                            }
+                          />{" "}
+                          Formato activo
+                        </label>
+
+                        {!variant.id && (
+                          <button
+                            type="button"
+                            className="button"
+                            onClick={() => removeNewVariant(index)}
+                          >
+                            Quitar formato nuevo
+                          </button>
+                        )}
+                      </div>
                     ))}
 
-                  <p>{product.active ? "Publicado" : "Desactivado"}</p>
-                </div>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={addVariant}
+                    >
+                      + Añadir otro formato
+                    </button>
 
-                <button
-                  className="button"
-                  onClick={() => handleToggleProduct(product)}
-                >
-                  {product.active ? "Desactivar" : "Activar"}
-                </button>
+                    <div className="detail-purchase">
+                      <button
+                        className="button button-dark"
+                        type="submit"
+                        disabled={saving}
+                      >
+                        {saving ? "Guardando..." : "Guardar cambios"}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={cancelEditing}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div>
+                      {product.image_url && (
+                        <img
+                          src={product.image_url}
+                          alt={product.name}
+                          width="80"
+                          height="80"
+                          style={{
+                            objectFit: "cover",
+                            borderRadius: "8px",
+                          }}
+                        />
+                      )}
+
+                      <strong>{product.name}</strong>
+                      <p>{product.categories?.[0]?.name ?? "Sin categoría"}</p>
+
+                      {product.product_variants
+                        .filter((variant) => variant.active)
+                        .map((variant) => (
+                          <small key={variant.id}>
+                            {variant.name} · {formatPrice(variant.price)}
+                          </small>
+                        ))}
+
+                      <p>{product.active ? "Publicado" : "Desactivado"}</p>
+                    </div>
+
+                    <div>
+                      <button
+                        className="button"
+                        onClick={() => startEditing(product)}
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        className="button"
+                        onClick={() => handleToggleProduct(product)}
+                      >
+                        {product.active ? "Desactivar" : "Activar"}
+                      </button>
+                    </div>
+                  </>
+                )}
               </article>
             ))}
           </div>

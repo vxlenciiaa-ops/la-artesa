@@ -10,6 +10,7 @@ import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminPanelPage from "./pages/AdminPanelPage";
 import RequireAdmin from "./components/RequireAdmin";
 import AdminProductsPage from "./pages/AdminProductsPage";
+import AdminOrdersPage from "./pages/AdminOrdersPage";
 import {
   AboutPage,
   ContactPage,
@@ -35,10 +36,7 @@ export default function App() {
         <Route path="/carrito" element={<CartPage />} />
         <Route path="/quienes-somos" element={<AboutPage />} />
         <Route path="/envios" element={<ShippingPage />} />
-        <Route
-          path="/preguntas-frecuentes"
-          element={<FaqPage />}
-        />
+        <Route path="/preguntas-frecuentes" element={<FaqPage />} />
         <Route path="/contacto" element={<ContactPage />} />
 
         {/* Administración */}
@@ -62,6 +60,14 @@ export default function App() {
           }
         />
 
+        <Route
+          path="/admin/pedidos"
+          element={
+            <RequireAdmin>
+              <AdminOrdersPage />
+            </RequireAdmin>
+          }
+        />
 
         {/* Página no encontrada */}
         <Route

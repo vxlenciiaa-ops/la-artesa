@@ -1,18 +1,13 @@
+
 import { Link } from "react-router-dom";
 import ProductCard from "../components/ProductCard";
 import { useProducts } from "../hooks/useProducts";
+import { CATEGORIES } from "../data/categories";
 
 export default function HomePage() {
   const { products, loading, error } = useProducts();
 
   const featured = products.filter((product) => product.featured);
-
-  const categoryTiles = products
-    .filter(
-      (product, index, array) =>
-        array.findIndex((item) => item.category === product.category) === index
-    )
-    .slice(0, 3);
 
   return (
     <>
@@ -52,18 +47,20 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {loading ? (
-          <p>Cargando categorías...</p>
-        ) : categoryTiles.length > 0 ? (
-          <div className="category-grid">
-            {categoryTiles.map((product, index) => (
+        <div className="category-grid">
+          {CATEGORIES.map((category, index) => {
+            const categoryProduct = products.find(
+              (product) => product.category === category
+            );
+
+            return (
               <Link
-                to={`/catalogo?categoria=${encodeURIComponent(product.category)}`}
+                to={`/catalogo?categoria=${encodeURIComponent(category)}`}
                 className={`category-tile category-tile-${index + 1}`}
-                key={product.category}
+                key={category}
               >
-                {product.image_url ? (
-                  <img src={product.image_url} alt="" loading="lazy" />
+                {categoryProduct?.image_url ? (
+                  <img src={categoryProduct.image_url} alt="" loading="lazy" />
                 ) : (
                   <div className="product-image-placeholder">
                     <span>LA ARTESA</span>
@@ -72,15 +69,13 @@ export default function HomePage() {
                 <span className="category-shade" />
                 <span className="category-tile-copy">
                   <small>Descubre nuestros productos</small>
-                  <strong>{product.category}</strong>
+                  <strong>{category}</strong>
                   <i>Explorar <b>↗</b></i>
                 </span>
               </Link>
-            ))}
-          </div>
-        ) : (
-          <p>Estamos preparando nuestras categorías. ¡Próximamente!</p>
-        )}
+            );
+          })}
+        </div>
       </section>
 
       <section className="section featured-section">

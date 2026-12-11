@@ -1,8 +1,10 @@
+
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import ProductCard from "../components/ProductCard";
 import { useProducts } from "../hooks/useProducts";
+import { CATEGORIES } from "../data/categories";
 
 export default function CatalogPage() {
   const { products, loading, error } = useProducts();
@@ -12,10 +14,7 @@ export default function CatalogPage() {
 
   const selectedCategory = searchParams.get("categoria") || "Todos";
 
-  const categories = [
-    "Todos",
-    ...new Set(products.map((product) => product.category)),
-  ];
+  const categories = ["Todos", ...CATEGORIES];
 
   const filteredProducts = useMemo(() => {
     const result = products.filter((product) => {
@@ -75,12 +74,6 @@ export default function CatalogPage() {
           <h2>No hemos podido cargar la tienda</h2>
           <p>Inténtalo de nuevo más tarde.</p>
         </div>
-      ) : products.length === 0 ? (
-        <div className="empty-results">
-          <span>♧</span>
-          <h2>Próximamente en La Artesa</h2>
-          <p>Estamos preparando nuestra despensa para que puedas descubrir nuestros embutidos.</p>
-        </div>
       ) : (
         <>
           <div className="catalog-tools">
@@ -135,7 +128,16 @@ export default function CatalogPage() {
             </span>
           </div>
 
-          {filteredProducts.length > 0 ? (
+          {products.length === 0 ? (
+            <div className="empty-results">
+              <span>♧</span>
+              <h2>Próximamente en La Artesa</h2>
+              <p>
+                Estamos preparando nuestra despensa para que puedas descubrir
+                nuestros embutidos.
+              </p>
+            </div>
+          ) : filteredProducts.length > 0 ? (
             <div className="product-grid catalog-grid">
               {filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />

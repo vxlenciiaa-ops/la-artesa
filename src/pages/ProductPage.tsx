@@ -13,6 +13,50 @@ type GalleryImage = {
   alt_text: string | null;
 };
 
+type NutritionInfo = {
+  energy_kcal?: number | null;
+  energy_kj?: number | null;
+  fat?: number | null;
+  saturated_fat?: number | null;
+  carbohydrates?: number | null;
+  sugars?: number | null;
+  protein?: number | null;
+  salt?: number | null;
+};
+
+type ProductDetails = {
+  ingredients: string | null;
+  allergens: string[] | null;
+  origin: string | null;
+  conservation_instructions: string | null;
+  nutritional_info: NutritionInfo | null;
+  features: string[] | null;
+};
+
+const EMPTY_DETAILS: ProductDetails = {
+  ingredients: null,
+  allergens: [],
+  origin: null,
+  conservation_instructions: null,
+  nutritional_info: {},
+  features: [],
+};
+
+const NUTRITION_ROWS: {
+  key: keyof NutritionInfo;
+  label: string;
+  unit: string;
+}[] = [
+  { key: "energy_kcal", label: "Energía", unit: "kcal" },
+  { key: "energy_kj", label: "Energía", unit: "kJ" },
+  { key: "fat", label: "Grasas", unit: "g" },
+  { key: "saturated_fat", label: "de las cuales saturadas", unit: "g" },
+  { key: "carbohydrates", label: "Hidratos de carbono", unit: "g" },
+  { key: "sugars", label: "de los cuales azúcares", unit: "g" },
+  { key: "protein", label: "Proteínas", unit: "g" },
+  { key: "salt", label: "Sal", unit: "g" },
+];
+
 export default function ProductPage() {
   const { slug } = useParams();
   const { products, loading, error } = useProducts();
@@ -25,26 +69,41 @@ export default function ProductPage() {
   const [added, setAdded] = useState(false);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [selectedImage, setSelectedImage] = useState("");
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [details, setDetails] = useState<ProductDetails>(EMPTY_DETAILS);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadGallery() {
+    async function loadProductMediaAndDetails() {
       if (!product) {
         setGallery([]);
         setSelectedImage("");
+        setVideoUrl(null);
+        setDetails(EMPTY_DETAILS);
         return;
       }
 
-      const { data, error: galleryError } = await supabase
-        .from("product_images")
-        .select("id, image_url, alt_text")
-        .eq("product_id", product.id)
-        .order("sort_order", { ascending: true });
+      const [galleryResult, productResult] = await Promise.all([
+        supabase
+          .from("product_images")
+          .select("id, image_url, alt_text")
+          .eq("product_id", product.id)
+          .order("sort_order", { ascending: true }),
+        supabase
+          .from("products")
+          .select(
+            "video_url, ingredients, allergens, origin, conservation_instructions, nutritional_info, features"
+          )
+          .eq("id", product.id)
+          .maybeSingle(),
+      ]);
 
       if (cancelled) return;
 
-      const additionalImages = galleryError ? [] : data ?? [];
+      const additionalImages = galleryResult.error
+        ? []
+        : galleryResult.data ?? [];
 
       const allImages: GalleryImage[] = [];
 
@@ -68,9 +127,25 @@ export default function ProductPage() {
 
       setGallery(allImages);
       setSelectedImage(allImages[0]?.image_url ?? "");
+
+      if (productResult.error || !productResult.data) {
+        setVideoUrl(null);
+        setDetails(EMPTY_DETAILS);
+      } else {
+        const data = productResult.data;
+        setVideoUrl(data.video_url ?? null);
+        setDetails({
+          ingredients: data.ingredients ?? null,
+          allergens: data.allergens ?? [],
+          origin: data.origin ?? null,
+          conservation_instructions: data.conservation_instructions ?? null,
+          nutritional_info: data.nutritional_info ?? {},
+          features: data.features ?? [],
+        });
+      }
     }
 
-    loadGallery();
+    loadProductMediaAndDetails();
 
     return () => {
       cancelled = true;
@@ -106,6 +181,11 @@ export default function ProductPage() {
   const related = products
     .filter((item) => item.category === product.category && item.id !== product.id)
     .slice(0, 3);
+
+  const nutrition = details.nutritional_info ?? {};
+  const visibleNutrition = NUTRITION_ROWS.filter(
+    (row) => nutrition[row.key] !== null && nutrition[row.key] !== undefined
+  );
 
   const handleAdd = () => {
     if (!variant) return;
@@ -172,6 +252,30 @@ export default function ProductPage() {
               {" / "}
               {gallery.length} fotografías
             </small>
+          )}
+
+          {videoUrl && (
+            <section className="product-detail-video">
+              <h2>Conoce el producto</h2>
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                style={{
+                  display: "block",
+                  width: "100%",
+                  maxWidth: "420px",
+                  maxHeight: "640px",
+                  height: "auto",
+                  margin: "0 auto",
+                  borderRadius: "12px",
+                  backgroundColor: "#1f1f1f",
+                }}
+              >
+                <source src={videoUrl} type="video/mp4" />
+                Tu navegador no puede reproducir este vídeo.
+              </video>
+            </section>
           )}
         </div>
 
@@ -244,6 +348,129 @@ export default function ProductPage() {
           </p>
         </div>
       </div>
+
+      {(details.features?.length ||
+        details.ingredients ||
+        details.allergens?.length ||
+        details.origin ||
+        details.conservation_instructions ||
+        visibleNutrition.length > 0) ? (
+        <section className="section product-information">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">INFORMACIÓN DEL PRODUCTO</span>
+              <h2>Todo lo que necesitas saber</h2>
+            </div>
+          </div>
+
+          {details.features && details.features.length > 0 && (
+            <div
+              className="product-feature-list"
+              aria-label="Características del producto"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+                marginBottom: "28px",
+              }}
+            >
+              {details.features.map((feature) => (
+                <span
+                  key={feature}
+                  className="product-feature"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    padding: "8px 13px",
+                    border: "1px solid #d8c9b5",
+                    borderRadius: "999px",
+                    fontSize: "0.9rem",
+                  }}
+                >
+                  ✓ {feature}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div
+            className="product-information-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+              gap: "24px",
+            }}
+          >
+            {details.ingredients && (
+              <article className="product-information-card">
+                <h3>Ingredientes</h3>
+                <p>{details.ingredients}</p>
+              </article>
+            )}
+
+            {details.allergens && details.allergens.length > 0 && (
+              <article className="product-information-card">
+                <h3>Alérgenos</h3>
+                <p>{details.allergens.join(", ")}</p>
+              </article>
+            )}
+
+            {details.origin && (
+              <article className="product-information-card">
+                <h3>Origen</h3>
+                <p>{details.origin}</p>
+              </article>
+            )}
+
+            {details.conservation_instructions && (
+              <article className="product-information-card">
+                <h3>Conservación</h3>
+                <p>{details.conservation_instructions}</p>
+              </article>
+            )}
+
+            {visibleNutrition.length > 0 && (
+              <article
+                className="product-information-card product-nutrition"
+                style={{ gridColumn: "1 / -1" }}
+              >
+                <h3>Información nutricional</h3>
+                <p>Valores por cada 100 g</p>
+                <div style={{ overflowX: "auto" }}>
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <tbody>
+                      {visibleNutrition.map((row) => (
+                        <tr key={row.key}>
+                          <th
+                            scope="row"
+                            style={{
+                              textAlign: "left",
+                              padding: "9px 12px 9px 0",
+                              borderBottom: "1px solid #e5ddd2",
+                              fontWeight: 500,
+                            }}
+                          >
+                            {row.label}
+                          </th>
+                          <td
+                            style={{
+                              textAlign: "right",
+                              padding: "9px 0",
+                              borderBottom: "1px solid #e5ddd2",
+                            }}
+                          >
+                            {nutrition[row.key]} {row.unit}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            )}
+          </div>
+        </section>
+      ) : null}
 
       {related.length > 0 && (
         <section className="section related-section">

@@ -20,6 +20,28 @@ type ProductVariant = {
   active: boolean;
 };
 
+type NutritionInfo = {
+  energy_kcal?: number | null;
+  energy_kj?: number | null;
+  fat?: number | null;
+  saturated_fat?: number | null;
+  carbohydrates?: number | null;
+  sugars?: number | null;
+  protein?: number | null;
+  salt?: number | null;
+};
+
+type NutritionForm = {
+  energy_kcal: string;
+  energy_kj: string;
+  fat: string;
+  saturated_fat: string;
+  carbohydrates: string;
+  sugars: string;
+  protein: string;
+  salt: string;
+};
+
 type Product = {
   id: string;
   name: string;
@@ -27,10 +49,100 @@ type Product = {
   active: boolean;
   image_url: string | null;
   description: string | null;
+  video_url: string | null;
+  ingredients: string | null;
+  allergens: string[] | null;
+  origin: string | null;
+  conservation_instructions: string | null;
+  nutritional_info: NutritionInfo | null;
+  features: string[] | null;
   category_id: string | null;
   categories: { name: string }[] | null;
   product_variants: ProductVariant[];
 };
+
+const PRODUCT_FEATURES = [
+  "Sin gluten",
+  "Sin lactosa",
+  "Sin azúcares añadidos",
+  "Alto contenido en proteínas",
+  "Elaboración propia",
+  "Producto artesanal",
+];
+
+const EMPTY_NUTRITION: NutritionForm = {
+  energy_kcal: "",
+  energy_kj: "",
+  fat: "",
+  saturated_fat: "",
+  carbohydrates: "",
+  sugars: "",
+  protein: "",
+  salt: "",
+};
+
+function nutritionToForm(info?: NutritionInfo | null): NutritionForm {
+  return {
+    energy_kcal: info?.energy_kcal?.toString() ?? "",
+    energy_kj: info?.energy_kj?.toString() ?? "",
+    fat: info?.fat?.toString() ?? "",
+    saturated_fat: info?.saturated_fat?.toString() ?? "",
+    carbohydrates: info?.carbohydrates?.toString() ?? "",
+    sugars: info?.sugars?.toString() ?? "",
+    protein: info?.protein?.toString() ?? "",
+    salt: info?.salt?.toString() ?? "",
+  };
+}
+
+function nutritionToDatabase(form: NutritionForm): NutritionInfo {
+  const result: NutritionInfo = {};
+  (Object.keys(form) as (keyof NutritionForm)[]).forEach((key) => {
+    const value = form[key].trim();
+    if (value !== "") result[key] = Number(value);
+  });
+  return result;
+}
+
+function NutritionInputs({
+  value,
+  onChange,
+}: {
+  value: NutritionForm;
+  onChange: (field: keyof NutritionForm, nextValue: string) => void;
+}) {
+  const fields: { key: keyof NutritionForm; label: string }[] = [
+    { key: "energy_kcal", label: "Energía (kcal)" },
+    { key: "energy_kj", label: "Energía (kJ)" },
+    { key: "fat", label: "Grasas (g)" },
+    { key: "saturated_fat", label: "De las cuales saturadas (g)" },
+    { key: "carbohydrates", label: "Hidratos de carbono (g)" },
+    { key: "sugars", label: "De los cuales azúcares (g)" },
+    { key: "protein", label: "Proteínas (g)" },
+    { key: "salt", label: "Sal (g)" },
+  ];
+
+  return (
+    <div className="admin-card">
+      <h3>Información nutricional por 100 g</h3>
+      <p>Introduce los valores de la etiqueta o ficha nutricional del producto.</p>
+      <div className="admin-login-form">
+        {fields.map((field) => (
+          <label className="form-field" key={field.key}>
+            <span>{field.label}</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={value[field.key]}
+              onChange={(event) => onChange(field.key, event.target.value)}
+              placeholder="Dejar vacío si no tienes el dato"
+            />
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 type EditableVariant = {
   id: string | null;
@@ -65,11 +177,25 @@ export default function AdminProductsPage() {
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [ingredients, setIngredients] = useState("");
+  const [allergens, setAllergens] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [conservation, setConservation] = useState("");
+  const [nutrition, setNutrition] = useState<NutritionForm>(EMPTY_NUTRITION);
+  const [features, setFeatures] = useState<string[]>([]);
 
   const [editName, setEditName] = useState("");
   const [editCategoryId, setEditCategoryId] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editVideoFile, setEditVideoFile] = useState<File | null>(null);
+  const [editIngredients, setEditIngredients] = useState("");
+  const [editAllergens, setEditAllergens] = useState("");
+  const [editOrigin, setEditOrigin] = useState("");
+  const [editConservation, setEditConservation] = useState("");
+  const [editNutrition, setEditNutrition] = useState<NutritionForm>(EMPTY_NUTRITION);
+  const [editFeatures, setEditFeatures] = useState<string[]>([]);
   const [editVariants, setEditVariants] = useState<EditableVariant[]>([]);
 
   async function loadData() {
@@ -86,6 +212,13 @@ export default function AdminProductsPage() {
           active,
           image_url,
           description,
+          video_url,
+          ingredients,
+          allergens,
+          origin,
+          conservation_instructions,
+          nutritional_info,
+          features,
           category_id,
           categories ( name ),
           product_variants (
@@ -157,6 +290,39 @@ export default function AdminProductsPage() {
 
     const { data } = supabase.storage
       .from("product-images")
+      .getPublicUrl(path);
+
+    return data.publicUrl;
+  }
+
+  async function uploadVideo(file: File) {
+    const maxSize = 50 * 1024 * 1024;
+
+    if (file.size > maxSize) {
+      throw new Error("El vídeo no puede superar los 50 MB.");
+    }
+
+    if (file.type !== "video/mp4" && !file.name.toLowerCase().endsWith(".mp4")) {
+      throw new Error("Solo se permiten vídeos MP4.");
+    }
+
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, "-");
+    const path = `${crypto.randomUUID()}-${safeFileName}`;
+
+    const { error } = await supabase.storage
+      .from("product-videos")
+      .upload(path, file, {
+        cacheControl: "3600",
+        contentType: "video/mp4",
+        upsert: false,
+      });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const { data } = supabase.storage
+      .from("product-videos")
       .getPublicUrl(path);
 
     return data.publicUrl;
@@ -279,9 +445,14 @@ export default function AdminProductsPage() {
 
     try {
       let imageUrl: string | null = null;
+      let videoUrl: string | null = null;
 
       if (imageFile) {
         imageUrl = await uploadImage(imageFile);
+      }
+
+      if (videoFile) {
+        videoUrl = await uploadVideo(videoFile);
       }
 
       const { data: product, error: productError } = await supabase
@@ -291,7 +462,14 @@ export default function AdminProductsPage() {
           slug: createSlug(name),
           category_id: categoryId,
           description: description.trim() || null,
+          ingredients: ingredients.trim() || null,
+          allergens: allergens.split(",").map((item) => item.trim()).filter(Boolean),
+          origin: origin.trim() || null,
+          conservation_instructions: conservation.trim() || null,
+          nutritional_info: nutritionToDatabase(nutrition),
+          features,
           image_url: imageUrl,
+          video_url: videoUrl,
           active: true,
         })
         .select("id")
@@ -322,10 +500,17 @@ export default function AdminProductsPage() {
       setName("");
       setCategoryId("");
       setDescription("");
+      setIngredients("");
+      setAllergens("");
+      setOrigin("");
+      setConservation("");
+      setNutrition(EMPTY_NUTRITION);
+      setFeatures([]);
       setVariantName("");
       setPrice("");
       setWeight("");
       setImageFile(null);
+      setVideoFile(null);
       setShowForm(false);
       await loadData();
     } catch (err) {
@@ -342,7 +527,14 @@ export default function AdminProductsPage() {
     setEditName(product.name);
     setEditCategoryId(product.category_id ?? "");
     setEditDescription(product.description ?? "");
+    setEditIngredients(product.ingredients ?? "");
+    setEditAllergens((product.allergens ?? []).join(", "));
+    setEditOrigin(product.origin ?? "");
+    setEditConservation(product.conservation_instructions ?? "");
+    setEditNutrition(nutritionToForm(product.nutritional_info));
+    setEditFeatures(product.features ?? []);
     setEditImageFile(null);
+    setEditVideoFile(null);
 
     setEditVariants(
       product.product_variants.map((variant) => ({
@@ -361,6 +553,13 @@ export default function AdminProductsPage() {
   function cancelEditing() {
     setEditingProductId(null);
     setEditImageFile(null);
+    setEditVideoFile(null);
+    setEditIngredients("");
+    setEditAllergens("");
+    setEditOrigin("");
+    setEditConservation("");
+    setEditNutrition(EMPTY_NUTRITION);
+    setEditFeatures([]);
     setEditVariants([]);
   }
 
@@ -406,9 +605,14 @@ export default function AdminProductsPage() {
 
     try {
       let imageUrl: string | undefined;
+      let videoUrl: string | undefined;
 
       if (editImageFile) {
         imageUrl = await uploadImage(editImageFile);
+      }
+
+      if (editVideoFile) {
+        videoUrl = await uploadVideo(editVideoFile);
       }
 
       const updateData: {
@@ -416,16 +620,33 @@ export default function AdminProductsPage() {
         slug: string;
         category_id: string;
         description: string | null;
+        ingredients: string | null;
+        allergens: string[];
+        origin: string | null;
+        conservation_instructions: string | null;
+        nutritional_info: NutritionInfo;
+        features: string[];
         image_url?: string;
+        video_url?: string;
       } = {
         name: editName.trim(),
         slug: createSlug(editName),
         category_id: editCategoryId,
         description: editDescription.trim() || null,
+        ingredients: editIngredients.trim() || null,
+        allergens: editAllergens.split(",").map((item) => item.trim()).filter(Boolean),
+        origin: editOrigin.trim() || null,
+        conservation_instructions: editConservation.trim() || null,
+        nutritional_info: nutritionToDatabase(editNutrition),
+        features: editFeatures,
       };
 
       if (imageUrl) {
         updateData.image_url = imageUrl;
+      }
+
+      if (videoUrl) {
+        updateData.video_url = videoUrl;
       }
 
       const { error: productError } = await supabase
@@ -729,6 +950,69 @@ export default function AdminProductsPage() {
             </label>
 
             <label className="form-field">
+              <span>Ingredientes</span>
+              <textarea
+                value={ingredients}
+                onChange={(e) => setIngredients(e.target.value)}
+                placeholder="Ingredientes según el etiquetado del producto"
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Alérgenos</span>
+              <input
+                value={allergens}
+                onChange={(e) => setAllergens(e.target.value)}
+                placeholder="Separados por comas. Ej. leche, soja"
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Origen / procedencia (opcional)</span>
+              <input
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value)}
+              />
+            </label>
+
+            <label className="form-field">
+              <span>Conservación</span>
+              <textarea
+                value={conservation}
+                onChange={(e) => setConservation(e.target.value)}
+                placeholder="Indicaciones del etiquetado"
+              />
+            </label>
+
+            <NutritionInputs
+              value={nutrition}
+              onChange={(field, nextValue) =>
+                setNutrition((current) => ({ ...current, [field]: nextValue }))
+              }
+            />
+
+            <div className="admin-card">
+              <h3>Características del producto</h3>
+              <p>Marca únicamente las características que estén verificadas para este producto.</p>
+              {PRODUCT_FEATURES.map((feature) => (
+                <label key={feature} style={{ display: "block", margin: "8px 0" }}>
+                  <input
+                    type="checkbox"
+                    checked={features.includes(feature)}
+                    onChange={(event) =>
+                      setFeatures((current) =>
+                        event.target.checked
+                          ? [...current, feature]
+                          : current.filter((item) => item !== feature)
+                      )
+                    }
+                  />{" "}
+                  {feature}
+                </label>
+              ))}
+            </div>
+
+            <label className="form-field">
               <span>Fotografía del producto</span>
               <input
                 type="file"
@@ -737,6 +1021,17 @@ export default function AdminProductsPage() {
               />
               <small>JPG, PNG o WebP. Máximo 5 MB.</small>
               {imageFile && <small>Seleccionada: {imageFile.name}</small>}
+            </label>
+
+            <label className="form-field">
+              <span>Vídeo del producto (opcional)</span>
+              <input
+                type="file"
+                accept="video/mp4,.mp4"
+                onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+              />
+              <small>Formato MP4. Máximo 50 MB.</small>
+              {videoFile && <small>Seleccionado: {videoFile.name}</small>}
             </label>
 
             <h3>Primer formato y precio</h3>
@@ -831,6 +1126,69 @@ export default function AdminProductsPage() {
                     </label>
 
                     <label className="form-field">
+                      <span>Ingredientes</span>
+                      <textarea
+                        value={editIngredients}
+                        onChange={(e) => setEditIngredients(e.target.value)}
+                        placeholder="Ingredientes según el etiquetado del producto"
+                      />
+                    </label>
+
+                    <label className="form-field">
+                      <span>Alérgenos</span>
+                      <input
+                        value={editAllergens}
+                        onChange={(e) => setEditAllergens(e.target.value)}
+                        placeholder="Separados por comas. Ej. leche, soja"
+                      />
+                    </label>
+
+                    <label className="form-field">
+                      <span>Origen / procedencia (opcional)</span>
+                      <input
+                        value={editOrigin}
+                        onChange={(e) => setEditOrigin(e.target.value)}
+                      />
+                    </label>
+
+                    <label className="form-field">
+                      <span>Conservación</span>
+                      <textarea
+                        value={editConservation}
+                        onChange={(e) => setEditConservation(e.target.value)}
+                        placeholder="Indicaciones del etiquetado"
+                      />
+                    </label>
+
+                    <NutritionInputs
+                      value={editNutrition}
+                      onChange={(field, nextValue) =>
+                        setEditNutrition((current) => ({ ...current, [field]: nextValue }))
+                      }
+                    />
+
+                    <div className="admin-card">
+                      <h3>Características del producto</h3>
+                      <p>Marca únicamente las características que estén verificadas para este producto.</p>
+                      {PRODUCT_FEATURES.map((feature) => (
+                        <label key={feature} style={{ display: "block", margin: "8px 0" }}>
+                          <input
+                            type="checkbox"
+                            checked={editFeatures.includes(feature)}
+                            onChange={(event) =>
+                              setEditFeatures((current) =>
+                                event.target.checked
+                                  ? [...current, feature]
+                                  : current.filter((item) => item !== feature)
+                              )
+                            }
+                          />{" "}
+                          {feature}
+                        </label>
+                      ))}
+                    </div>
+
+                    <label className="form-field">
                       <span>Cambiar fotografía (opcional)</span>
                       <input
                         type="file"
@@ -844,6 +1202,31 @@ export default function AdminProductsPage() {
                       </small>
                       {editImageFile && (
                         <small>Nueva imagen: {editImageFile.name}</small>
+                      )}
+                    </label>
+
+                    <label className="form-field">
+                      <span>Vídeo del producto (opcional)</span>
+                      {product.video_url && (
+                        <video
+                          src={product.video_url}
+                          controls
+                          preload="metadata"
+                          style={{ display: "block", width: "100%", maxWidth: "420px", borderRadius: "8px", marginBottom: "10px" }}
+                        />
+                      )}
+                      <input
+                        type="file"
+                        accept="video/mp4,.mp4"
+                        onChange={(e) =>
+                          setEditVideoFile(e.target.files?.[0] ?? null)
+                        }
+                      />
+                      <small>
+                        MP4, máximo 50 MB. Si no seleccionas otro vídeo, se conserva el actual.
+                      </small>
+                      {editVideoFile && (
+                        <small>Nuevo vídeo: {editVideoFile.name}</small>
                       )}
                     </label>
 

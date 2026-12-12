@@ -21,6 +21,7 @@ export default function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
+  const [trackingCode, setTrackingCode] = useState("");
 
   const [form, setForm] = useState({
     name: "",
@@ -63,11 +64,12 @@ export default function CartPage() {
         throw new Error(error.message);
       }
 
-      if (!data?.success || !data?.order_number) {
+      if (!data?.success || !data?.order_number || !data?.tracking_code) {
         throw new Error(data?.error || "No se pudo confirmar el pedido.");
       }
 
       setOrderNumber(data.order_number);
+      setTrackingCode(data.tracking_code);
       clearCart();
       setSubmitted(true);
     } catch (error) {
@@ -94,6 +96,17 @@ export default function CartPage() {
         <p>
           Número de pedido: <strong>{orderNumber}</strong>
         </p>
+        <div className="tracking-code-confirmation">
+          <p>
+            <strong>Tu código privado de seguimiento</strong>
+          </p>
+          <strong className="tracking-code-value">{trackingCode}</strong>
+          <p>
+            Guarda este código. Lo necesitarás junto con el número de pedido
+            para consultar su estado. Por seguridad, no podremos volver a
+            mostrarte este código.
+          </p>
+        </div>
         <p>
           Tu pedido está pendiente de pago. Todavía no se ha realizado ningún
           cobro.

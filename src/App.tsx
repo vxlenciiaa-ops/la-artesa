@@ -6,6 +6,7 @@ import HomePage from "./pages/HomePage";
 import CatalogPage from "./pages/CatalogPage";
 import ProductPage from "./pages/ProductPage";
 import CartPage from "./pages/CartPage";
+import TrackOrderPage from "./pages/TrackOrderPage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminPanelPage from "./pages/AdminPanelPage";
 import RequireAdmin from "./components/RequireAdmin";
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/catalogo" element={<CatalogPage />} />
         <Route path="/producto/:slug" element={<ProductPage />} />
         <Route path="/carrito" element={<CartPage />} />
+        <Route path="/seguimiento-pedido" element={<TrackOrderPage />} />
         <Route path="/quienes-somos" element={<AboutPage />} />
         <Route path="/envios" element={<ShippingPage />} />
         <Route path="/preguntas-frecuentes" element={<FaqPage />} />

@@ -15,6 +15,14 @@ type OrderItem = {
   line_total: number;
 };
 
+type OrderStatusHistory = {
+  id: string;
+  order_id: string;
+  status: string;
+  description: string | null;
+  created_at: string;
+};
+
 type Order = {
   id: string;
   order_number: string;
@@ -136,6 +144,7 @@ function formatAddress(address: unknown): string[] {
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [statusHistory, setStatusHistory] = useState<OrderStatusHistory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -194,6 +203,19 @@ export default function AdminOrdersPage() {
     }
 
     setOrders((data ?? []) as unknown as Order[]);
+
+    const { data: historyData, error: historyError } = await supabase
+      .from("order_status_history")
+      .select("id, order_id, status, description, created_at")
+      .order("created_at", { ascending: true });
+
+    if (historyError) {
+      console.error("Error cargando historial de pedidos:", historyError);
+      setStatusHistory([]);
+    } else {
+      setStatusHistory((historyData ?? []) as OrderStatusHistory[]);
+    }
+
     setLoading(false);
   }
 
@@ -205,10 +227,24 @@ export default function AdminOrdersPage() {
     setUpdatingId(orderId);
     setError("");
 
-    const { error: updateError } = await supabase
-      .from("orders")
-      .update({ [field]: value })
-      .eq("id", orderId);
+    let updateError: { message: string } | null = null;
+
+    if (field === "status") {
+      const { error } = await supabase.rpc("admin_update_order_status", {
+        p_order_id: orderId,
+        p_status: value,
+        p_description: `Estado actualizado a: ${value}`,
+      });
+
+      updateError = error;
+    } else {
+      const { error } = await supabase
+        .from("orders")
+        .update({ payment_status: value })
+        .eq("id", orderId);
+
+      updateError = error;
+    }
 
     if (updateError) {
       console.error("Error actualizando pedido:", updateError);
@@ -451,6 +487,31 @@ export default function AdminOrdersPage() {
 
                   {isExpanded && (
                     <div className="order-details">
+                      <section className="order-status-history">
+                        <h4>Historial del pedido</h4>
+
+                        {statusHistory.filter((entry) => entry.order_id === order.id).length === 0 ? (
+                          <p>Aún no hay cambios de estado registrados.</p>
+                        ) : (
+                          <div className="order-history-list">
+                            {statusHistory
+                              .filter((entry) => entry.order_id === order.id)
+                              .map((entry) => (
+                                <div className="order-history-item" key={entry.id}>
+                                  <strong>
+                                    {getStatusLabel(entry.status, ORDER_STATUSES)}
+                                  </strong>
+                                  <p>
+                                    {entry.description ||
+                                      `Estado actualizado a: ${getStatusLabel(entry.status, ORDER_STATUSES)}`}
+                                  </p>
+                                  <small>{formatDate(entry.created_at)}</small>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </section>
+
                       <section>
                         <h4>Datos del cliente</h4>
                         <p>
@@ -573,5 +634,3 @@ export default function AdminOrdersPage() {
     </main>
   );
 }
-
-

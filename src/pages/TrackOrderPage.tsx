@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import PageIntro from "../components/PageIntro";
 import { supabase } from "../lib/supabase";
 
 type OrderHistory = {
@@ -54,7 +53,7 @@ export default function TrackOrderPage() {
 
       if (!data?.success || !data?.order) {
         throw new Error(
-          data?.error || "No se pudo encontrar el pedido.",
+          data?.error || "No se pudo encontrar el pedido."
         );
       }
 
@@ -65,7 +64,7 @@ export default function TrackOrderPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "No se pudo consultar el pedido.",
+          : "No se pudo consultar el pedido."
       );
     } finally {
       setLoading(false);
@@ -73,55 +72,97 @@ export default function TrackOrderPage() {
   }
 
   return (
-    <main>
-      <PageIntro
-        eyebrow="LA ARTESA · SEGUIMIENTO"
-        title="¿Dónde está mi pedido?"
-      />
+    <main className="tracking-page">
+      <section className="tracking-hero">
+        <div className="tracking-hero-inner">
+          <div className="tracking-intro">
+            <span className="tracking-eyebrow">
+              <span className="tracking-eyebrow-line" />
+              LA ARTESA · ATENCIÓN AL CLIENTE
+            </span>
 
-      <section className="section">
-        <div className="container">
-          <div className="tracking-form">
-            <p>
-              Introduce los datos que recibiste al realizar tu compra
-              para consultar el estado de tu pedido.
+            <h1>
+              Cada pedido
+              <br />
+              tiene su <em>historia.</em>
+            </h1>
+
+            <p className="tracking-lead">
+              Queremos que disfrutes de la experiencia desde el
+              primer momento. Consulta aquí dónde está tu pedido
+              y sigue cada paso hasta recibirlo en casa.
             </p>
 
-            <form onSubmit={handleSubmit}>
-              <label htmlFor="orderNumber">
-                Número de pedido
-              </label>
+            <div className="tracking-promise">
+              <span className="tracking-promise-mark">LA</span>
+              <div>
+                <strong>Hecho con historia.</strong>
+                <span>Preparado con cuidado, enviado hasta tu puerta.</span>
+              </div>
+            </div>
+          </div>
 
-              <input
-                id="orderNumber"
-                type="text"
-                value={orderNumber}
-                onChange={(event) => setOrderNumber(event.target.value)}
-                placeholder="LA-123456-ABCDEF"
-                required
-              />
+          <div className="tracking-card">
+            <div className="tracking-card-top">
+              <div>
+                <span className="tracking-card-kicker">
+                  TU PEDIDO, AL DÍA
+                </span>
+                <h2>Consulta tu envío</h2>
+              </div>
 
-              <label htmlFor="trackingCode">
-                Código de seguimiento
-              </label>
+              <span className="tracking-card-symbol" aria-hidden="true">
+                ↗
+              </span>
+            </div>
 
-              <input
-                id="trackingCode"
-                type="text"
-                value={trackingCode}
-                onChange={(event) => setTrackingCode(event.target.value)}
-                placeholder="Tu código de seguimiento"
-                minLength={64}
-                maxLength={64}
-                required
-              />
+            <p className="tracking-card-description">
+              Introduce los datos que recibiste al realizar tu compra.
+            </p>
+
+            <form className="tracking-form" onSubmit={handleSubmit}>
+              <div className="tracking-field">
+                <label htmlFor="orderNumber">
+                  Número de pedido
+                </label>
+                <input
+                  id="orderNumber"
+                  type="text"
+                  value={orderNumber}
+                  onChange={(event) => setOrderNumber(event.target.value)}
+                  placeholder="LA-123456-ABCDEF"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+
+              <div className="tracking-field">
+                <label htmlFor="trackingCode">
+                  Código de seguimiento
+                </label>
+                <input
+                  id="trackingCode"
+                  type="text"
+                  value={trackingCode}
+                  onChange={(event) => setTrackingCode(event.target.value)}
+                  placeholder="Introduce tu código"
+                  minLength={64}
+                  maxLength={64}
+                  autoComplete="off"
+                  required
+                />
+                <span className="tracking-field-help">
+                  Encontrarás ambos datos en la confirmación de tu pedido.
+                </span>
+              </div>
 
               <button
-                className="button button-dark"
+                className="tracking-submit"
                 type="submit"
                 disabled={loading}
               >
-                {loading ? "Consultando..." : "Consultar pedido"}
+                <span>{loading ? "Consultando pedido..." : "Consultar mi pedido"}</span>
+                <span aria-hidden="true">→</span>
               </button>
             </form>
 
@@ -130,53 +171,74 @@ export default function TrackOrderPage() {
                 {error}
               </p>
             )}
+
+            <div className="tracking-card-footer">
+              <span className="tracking-lock" aria-hidden="true">◇</span>
+              Consulta privada mediante tu código de seguimiento.
+            </div>
           </div>
+        </div>
 
-          {order && (
-            <div className="tracking-result">
-              <span className="eyebrow">
-                PEDIDO {order.order_number}
+        <div className="tracking-bottom-note">
+          <span>TRADICIÓN · CALIDAD · CONFIANZA</span>
+          <span>EMBUTIDOS CON HISTORIA</span>
+        </div>
+      </section>
+
+      {order && (
+        <section className="tracking-result-section">
+          <div className="tracking-result">
+            <div className="tracking-result-heading">
+              <span className="tracking-eyebrow">
+                ESTADO DE TU COMPRA
               </span>
+              <span className="tracking-order-number">
+                {order.order_number}
+              </span>
+            </div>
 
-              <h2>
-                {statusLabels[order.status] || order.status}
-              </h2>
+            <h2>
+              {statusLabels[order.status] || order.status}
+            </h2>
 
-              <p>
-                Realizado el{" "}
-                {new Date(order.created_at).toLocaleDateString("es-ES")}
-              </p>
+            <p className="tracking-result-date">
+              Pedido realizado el{" "}
+              {new Date(order.created_at).toLocaleDateString("es-ES")}
+            </p>
 
-              <h3>Historial del pedido</h3>
+            <div className="tracking-history-heading">
+              <h3>El recorrido de tu pedido</h3>
+              <span>HISTORIAL</span>
+            </div>
 
-              {order.history.length === 0 ? (
-                <p>Todavía no hay movimientos registrados.</p>
-              ) : (
-                <div className="tracking-history">
-                  {order.history.map((item, index) => (
-                    <div
-                      className="tracking-history-item"
-                      key={`${item.created_at}-${index}`}
-                    >
+            {order.history.length === 0 ? (
+              <p>Todavía no hay movimientos registrados.</p>
+            ) : (
+              <div className="tracking-history">
+                {order.history.map((item, index) => (
+                  <div
+                    className="tracking-history-item"
+                    key={`${item.created_at}-${index}`}
+                  >
+                    <span className="tracking-history-dot" />
+                    <div>
                       <strong>
                         {statusLabels[item.status] || item.status}
                       </strong>
-
                       <p>
                         {item.description || "Estado actualizado"}
                       </p>
-
                       <small>
                         {new Date(item.created_at).toLocaleString("es-ES")}
                       </small>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </section>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

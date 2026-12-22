@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -153,6 +154,7 @@ type EditableVariant = {
 };
 
 export default function AdminProductsPage() {
+  usePageMeta({ title: "Gestión de productos | La Artesa", description: "Área privada para gestionar los productos de La Artesa.", permanentNoindex: true });
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);

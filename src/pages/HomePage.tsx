@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 
 import { Link } from "react-router-dom";
 import ProductCard from "../components/ProductCard";
@@ -5,6 +6,7 @@ import { useProducts } from "../hooks/useProducts";
 import { CATEGORIES } from "../data/categories";
 
 export default function HomePage() {
+  usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
   const { products, loading, error } = useProducts();
 
   const featured = products.filter((product) => product.featured);

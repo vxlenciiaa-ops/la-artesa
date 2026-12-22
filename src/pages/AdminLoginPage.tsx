@@ -1,8 +1,10 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
 export default function AdminLoginPage() {
+  usePageMeta({ title: "Acceso de administración | La Artesa", description: "Acceso privado al área de administración de La Artesa.", permanentNoindex: true });
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");

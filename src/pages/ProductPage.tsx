@@ -1,6 +1,7 @@
+import { usePageMeta } from "../hooks/usePageMeta";
+import NotFoundPage from "./NotFoundPage";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import PageIntro from "../components/PageIntro";
 import ProductCard from "../components/ProductCard";
 import { formatPrice } from "../data/products";
 import { useCart } from "../context/CartContext";
@@ -63,6 +64,18 @@ export default function ProductPage() {
   const { addItem } = useCart();
 
   const product = products.find((item) => item.slug === slug);
+  usePageMeta({
+    title: product
+      ? `${product.name} | La Artesa`
+      : !loading && !error
+        ? "Página no encontrada | La Artesa"
+        : "Producto | La Artesa",
+    description: product?.description ??
+      (!loading && !error
+        ? "La página de producto que buscas no existe o ya no está disponible."
+        : "Se está comprobando la disponibilidad de esta ficha de producto."),
+    permanentNoindex: !product,
+  });
 
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -161,17 +174,7 @@ export default function ProductPage() {
   }
 
   if (!product) {
-    return (
-      <main className="not-found">
-        <PageIntro
-          title="Producto no disponible"
-          text="Este producto todavía no está publicado."
-        />
-        <Link className="button button-dark" to="/catalogo">
-          Volver a la tienda
-        </Link>
-      </main>
-    );
+    return <NotFoundPage />;
   }
 
   const variant =

@@ -1,7 +1,9 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
 export default function AdminPanelPage() {
+  usePageMeta({ title: "Panel de administración | La Artesa", description: "Panel privado de gestión de La Artesa.", permanentNoindex: true });
   const navigate = useNavigate();
 
   async function handleLogout() {

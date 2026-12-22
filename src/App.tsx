@@ -12,6 +12,7 @@ import AdminPanelPage from "./pages/AdminPanelPage";
 import RequireAdmin from "./components/RequireAdmin";
 import AdminProductsPage from "./pages/AdminProductsPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
+import NotFoundPage from "./pages/NotFoundPage";
 import {
   AboutPage,
   ContactPage,
@@ -72,18 +73,7 @@ export default function App() {
         />
 
         {/* Página no encontrada */}
-        <Route
-          path="*"
-          element={
-            <main className="not-found">
-              <span className="eyebrow">404 · LA ARTESA</span>
-              <h1>Esta página no está en la despensa.</h1>
-              <a className="button button-dark" href="/">
-                Volver al inicio
-              </a>
-            </main>
-          }
-        />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
 
       {!isAdminRoute && <Footer />}

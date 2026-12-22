@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
@@ -25,6 +26,7 @@ const statusLabels: Record<string, string> = {
 };
 
 export default function TrackOrderPage() {
+  usePageMeta({ title: "Seguimiento de pedido | La Artesa", description: "Consulta el estado de un pedido de La Artesa.", permanentNoindex: true });
   const [orderNumber, setOrderNumber] = useState("");
   const [trackingCode, setTrackingCode] = useState("");
   const [order, setOrder] = useState<TrackingResult | null>(null);

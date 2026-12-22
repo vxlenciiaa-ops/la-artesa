@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -7,6 +8,7 @@ import { useProducts } from "../hooks/useProducts";
 import { CATEGORIES } from "../data/categories";
 
 export default function CatalogPage() {
+  usePageMeta({ title: "Catálogo | La Artesa", description: "Consulta el catálogo y las categorías de productos de La Artesa." });
   const { products, loading, error } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("buscar") || "");

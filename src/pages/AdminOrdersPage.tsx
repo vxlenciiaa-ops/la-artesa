@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -143,6 +144,7 @@ function formatAddress(address: unknown): string[] {
 }
 
 export default function AdminOrdersPage() {
+  usePageMeta({ title: "Gestión de pedidos | La Artesa", description: "Área privada para gestionar los pedidos de La Artesa.", permanentNoindex: true });
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusHistory, setStatusHistory] = useState<OrderStatusHistory[]>([]);
   const [loading, setLoading] = useState(true);

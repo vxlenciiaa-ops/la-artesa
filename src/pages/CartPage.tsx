@@ -1,3 +1,4 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
@@ -8,6 +9,7 @@ import { supabase } from "../lib/supabase";
 const SHIPPING = 5.9;
 
 export default function CartPage() {
+  usePageMeta({ title: "Carrito y compra | La Artesa", description: "Revisa los artículos del carrito y el proceso de compra.", permanentNoindex: true });
   const {
     items,
     subtotal,

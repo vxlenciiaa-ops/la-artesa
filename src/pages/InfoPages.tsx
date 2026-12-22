@@ -1,8 +1,10 @@
+import { usePageMeta } from "../hooks/usePageMeta";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 
 export function AboutPage() {
+  usePageMeta({ title: "Quiénes somos | La Artesa", description: "Conoce la historia, los valores y la propuesta de La Artesa." });
   return (
     <main className="info-page about-page">
       <PageIntro eyebrow="NUESTRA HISTORIA" title="El sabor de las cosas hechas con tiempo" text="La Artesa nace de una idea sencilla: volver a disfrutar de los sabores auténticos y de las historias que hay detrás de cada producto." />
@@ -23,6 +25,7 @@ const faqs = [
 ];
 
 export function FaqPage() {
+  usePageMeta({ title: "Preguntas frecuentes | La Artesa", description: "Consulta respuestas sobre el funcionamiento de la tienda de La Artesa." });
   const [open, setOpen] = useState<number | null>(0);
   return (
     <main className="info-page faq-page">
@@ -35,6 +38,7 @@ export function FaqPage() {
 }
 
 export function ShippingPage() {
+  usePageMeta({ title: "Envíos | La Artesa", description: "Consulta la información disponible sobre las condiciones de envío de La Artesa." });
   return (
     <main className="info-page shipping-page">
       <PageIntro eyebrow="DE NUESTRA MESA A LA TUYA" title="Envíos con todo el cuidado" text="Así funcionaría el viaje de una buena selección hasta tu casa." />
@@ -46,6 +50,7 @@ export function ShippingPage() {
 }
 
 export function ContactPage() {
+  usePageMeta({ title: "Contacto | La Artesa", description: "Consulta la página de contacto de La Artesa." });
   const [sent, setSent] = useState(false);
   return (
     <main className="info-page contact-page">

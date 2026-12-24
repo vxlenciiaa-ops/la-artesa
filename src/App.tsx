@@ -20,6 +20,7 @@ import {
   ShippingPage,
 } from "./pages/InfoPages";
 
+
 export default function App() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/admin");
@@ -44,7 +45,6 @@ export default function App() {
 
         {/* Administración */}
         <Route path="/admin" element={<AdminLoginPage />} />
-
         <Route
           path="/admin/panel"
           element={
@@ -53,7 +53,6 @@ export default function App() {
             </RequireAdmin>
           }
         />
-
         <Route
           path="/admin/productos"
           element={
@@ -62,7 +61,6 @@ export default function App() {
             </RequireAdmin>
           }
         />
-
         <Route
           path="/admin/pedidos"
           element={
@@ -72,7 +70,6 @@ export default function App() {
           }
         />
 
-        {/* Página no encontrada */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
 

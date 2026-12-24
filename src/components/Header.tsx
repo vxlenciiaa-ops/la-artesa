@@ -1,10 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import Brand from "./Brand";
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(false);
+
+  useEffect(() => {
+    const updateHeader = () => setIsCompact(window.scrollY > 24);
+    updateHeader();
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    return () => window.removeEventListener("scroll", updateHeader);
+  }, []);
+
   const { itemCount } = useCart();
   const closeMenu = () => setMenuOpen(false);
 
@@ -14,7 +23,7 @@ export default function Header() {
         Selección artesana, de nuestra mesa a la tuya · Envíos a toda España
       </div>
 
-      <header className="site-header">
+      <header className={`site-header${isCompact ? " is-compact" : ""}`}>
         <div className="header-inner">
           <button
             className="icon-button mobile-menu-button"

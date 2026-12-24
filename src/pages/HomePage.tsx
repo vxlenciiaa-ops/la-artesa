@@ -14,28 +14,39 @@ export default function HomePage() {
   return (
     <>
       <section className="hero">
+        {/* Fotografía ilustrativa provisional; sustituir por fotografía real de la fábrica. */}
         <img
           className="hero-photo"
-          src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=2200&q=90"
-          alt="Mesa de campo preparada para compartir productos artesanos"
+          src="/images/hero-embutidos-la-artesa.jpg"
+          alt="Embutidos artesanales de La Artesa sobre madera oscura (imagen ilustrativa)"
+          fetchPriority="high"
         />
-        <div className="hero-overlay" />
+        <div className="hero-overlay" aria-hidden="true" />
         <div className="hero-content">
-          <span className="eyebrow light-eyebrow">EL SABOR DE LO AUTÉNTICO</span>
-          <h1>Lo bueno<br />se comparte.</h1>
-          <p>Embutidos de nuestra tierra, escogidos con calma y preparados para llegar a tu mesa.</p>
-          <Link to="/catalogo" className="button button-cream">
-            Descubre la tienda <span>→</span>
-          </Link>
-          <span className="hero-note">Una empresa familiar · El sabor de nuestra tierra</span>
+          <span className="eyebrow light-eyebrow">FÁBRICA DE EMBUTIDOS CASEROS</span>
+          <h1>El <em>sabor</em> de lo que nunca debería perderse.</h1>
+          <p>Morcilla, tasajo de venado, chorizo y salchichón elaborados en nuestra fábrica como siempre: recetas de familia y el tiempo que merece lo bien hecho.</p>
+          <div className="hero-actions">
+            <Link to="/catalogo" className="button button-primary">
+              Ver catálogo <span aria-hidden="true">→</span>
+            </Link>
+            <Link to="/#origen" className="button button-gold-outline">
+              Nuestra historia <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+          <ul className="hero-points">
+            <li>Recetas tradicionales</li>
+            <li>Elaboración propia</li>
+            <li>Hecho en nuestra fábrica</li>
+          </ul>
         </div>
-        <div className="hero-index"><span>01</span> / 03</div>
       </section>
 
       <section className="trust-strip" aria-label="Ventajas de La Artesa">
-        <div><span className="trust-icon">✳</span><strong>Elaboración propia</strong><small>Tradición y cuidado</small></div>
-        <div><span className="trust-icon">⌁</span><strong>Calidad artesanal</strong><small>El sabor de siempre</small></div>
-        <div><span className="trust-icon">♡</span><strong>Hecho para compartir</strong><small>Como las cosas de antes</small></div>
+        <div><span className="trust-icon" aria-hidden="true">✦</span><strong>Elaboración artesanal</strong><small>Desde nuestra fábrica</small></div>
+        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Cuatro especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
+        <div><span className="trust-icon" aria-hidden="true">✓</span><strong>Compra como invitado</strong><small>Sin registrarte</small></div>
+        <div><span className="trust-icon" aria-hidden="true">⌖</span><strong>Seguimiento de pedido</strong><small>Con tu código privado</small></div>
       </section>
 
       <section className="section category-section">

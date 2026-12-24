@@ -189,7 +189,7 @@ export default function TrackOrderPage() {
 
       {order && (
         <section className="tracking-result-section">
-          <div className="tracking-result">
+          <div className="tracking-result" data-status={order.status}>
             <div className="tracking-result-heading">
               <span className="tracking-eyebrow">
                 ESTADO DE TU COMPRA
@@ -220,6 +220,7 @@ export default function TrackOrderPage() {
                 {order.history.map((item, index) => (
                   <div
                     className="tracking-history-item"
+                    data-status={item.status}
                     key={`${item.created_at}-${index}`}
                   >
                     <span className="tracking-history-dot" />

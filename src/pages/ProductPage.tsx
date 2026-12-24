@@ -1,3 +1,4 @@
+import { CATEGORIES } from "../data/categories";
 import { usePageMeta } from "../hooks/usePageMeta";
 import NotFoundPage from "./NotFoundPage";
 import { useEffect, useState } from "react";
@@ -181,9 +182,16 @@ export default function ProductPage() {
     product.variants.find((item) => item.id === selectedVariantId) ??
     product.variants[0];
 
-  const related = products
+  const sameCategory = products
     .filter((item) => item.category === product.category && item.id !== product.id)
     .slice(0, 3);
+
+  const related = sameCategory.length ? sameCategory : CATEGORIES
+    .filter(category => category !== product.category)
+    .flatMap(category => {
+      const first = products.find(item => item.category === category);
+      return first ? [first] : [];
+    });
 
   const nutrition = details.nutritional_info ?? {};
   const visibleNutrition = NUTRITION_ROWS.filter(
@@ -256,30 +264,6 @@ export default function ProductPage() {
               {gallery.length} fotografías
             </small>
           )}
-
-          {videoUrl && (
-            <section className="product-detail-video">
-              <h2>Conoce el producto</h2>
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                style={{
-                  display: "block",
-                  width: "100%",
-                  maxWidth: "420px",
-                  maxHeight: "640px",
-                  height: "auto",
-                  margin: "0 auto",
-                  borderRadius: "12px",
-                  backgroundColor: "#1f1f1f",
-                }}
-              >
-                <source src={videoUrl} type="video/mp4" />
-                Tu navegador no puede reproducir este vídeo.
-              </video>
-            </section>
-          )}
         </div>
 
         <div className="product-detail-copy">
@@ -292,24 +276,29 @@ export default function ProductPage() {
 
           {product.variants.length > 0 ? (
             <>
-              <label className="form-field">
-                <span>Elige tu formato</span>
-                <select
-                  value={variant?.id ?? ""}
-                  onChange={(event) => setSelectedVariantId(event.target.value)}
-                >
-                  {product.variants.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {formatPrice(item.price)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <fieldset className="format-options">
+                <legend>Elige tu formato</legend>
+                {product.variants.map(item => (
+                  <label key={item.id}>
+                    <input
+                      type="radio"
+                      name="variant"
+                      value={item.id}
+                      checked={variant?.id === item.id}
+                      onChange={() => setSelectedVariantId(item.id)}
+                    />
+                    <span>{item.name} · {formatPrice(item.price)}</span>
+                  </label>
+                ))}
+              </fieldset>
 
               {variant && (
-                <strong className="detail-price">
-                  {formatPrice(variant.price)}
-                </strong>
+                <div className="price-line" aria-live="polite">
+                  <strong className="detail-price">{formatPrice(variant.price)}</strong>
+                  {variant.approx_weight_grams != null && variant.approx_weight_grams > 0 && (
+                    <small>{formatPrice(variant.price * 1000 / variant.approx_weight_grams)} / kg aprox.</small>
+                  )}
+                </div>
               )}
 
               <div className="detail-purchase">
@@ -330,7 +319,8 @@ export default function ProductPage() {
                 </div>
 
                 <button
-                  className="button button-dark add-to-cart"
+                  className={`button add-to-cart${added ? " added" : ""}`}
+                  aria-live="polite"
                   onClick={handleAdd}
                   disabled={!variant}
                 >
@@ -347,9 +337,24 @@ export default function ProductPage() {
           )}
 
           <p className="detail-delivery">
-            Envío previsto a toda España
+            Información de envío disponible en la <Link to="/envios">página de envíos</Link>
           </p>
         </div>
+
+        {videoUrl && (
+          <section className="product-detail-video">
+            <h2>Conoce el producto</h2>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              poster={product.image_url || undefined}
+            >
+              <source src={videoUrl} type="video/mp4" />
+              Tu navegador no puede reproducir este vídeo.
+            </video>
+          </section>
+        )}
       </div>
 
       {(details.features?.length ||
@@ -370,27 +375,13 @@ export default function ProductPage() {
             <div
               className="product-feature-list"
               aria-label="Características del producto"
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "10px",
-                marginBottom: "28px",
-              }}
             >
               {details.features.map((feature) => (
                 <span
                   key={feature}
                   className="product-feature"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    padding: "8px 13px",
-                    border: "1px solid #d8c9b5",
-                    borderRadius: "999px",
-                    fontSize: "0.9rem",
-                  }}
                 >
-                  ✓ {feature}
+                  <b aria-hidden="true">✓</b> {feature}
                 </span>
               ))}
             </div>
@@ -398,11 +389,6 @@ export default function ProductPage() {
 
           <div
             className="product-information-grid"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-              gap: "24px",
-            }}
           >
             {details.ingredients && (
               <article className="product-information-card">
@@ -435,33 +421,18 @@ export default function ProductPage() {
             {visibleNutrition.length > 0 && (
               <article
                 className="product-information-card product-nutrition"
-                style={{ gridColumn: "1 / -1" }}
               >
                 <h3>Información nutricional</h3>
-                <p>Valores por cada 100 g</p>
-                <div style={{ overflowX: "auto" }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <div>
+                  <table>
+                    <caption>Valores por cada 100 g</caption>
                     <tbody>
                       {visibleNutrition.map((row) => (
                         <tr key={row.key}>
-                          <th
-                            scope="row"
-                            style={{
-                              textAlign: "left",
-                              padding: "9px 12px 9px 0",
-                              borderBottom: "1px solid #e5ddd2",
-                              fontWeight: 500,
-                            }}
-                          >
+                          <th scope="row">
                             {row.label}
                           </th>
-                          <td
-                            style={{
-                              textAlign: "right",
-                              padding: "9px 0",
-                              borderBottom: "1px solid #e5ddd2",
-                            }}
-                          >
+                          <td>
                             {nutrition[row.key]} {row.unit}
                           </td>
                         </tr>
@@ -480,7 +451,7 @@ export default function ProductPage() {
           <div className="section-heading">
             <div>
               <span className="eyebrow">PARA ACOMPAÑAR</span>
-              <h2>También te puede gustar</h2>
+              <h2>{sameCategory.length ? "También te puede gustar" : "Otras especialidades"}</h2>
             </div>
           </div>
           <div className="product-grid">

@@ -145,7 +145,8 @@ export default function CartPage() {
       <div className="checkout-steps">
         {["Tu cesta", "Tus datos", "Confirmación"].map((label, index) => (
           <div
-            className={step >= index + 1 ? "checkout-step active" : "checkout-step"}
+            className={`checkout-step${step > index + 1 ? " completed" : step === index + 1 ? " active" : ""}`}
+            aria-current={step === index + 1 ? "step" : undefined}
             key={label}
           >
             <span>{step > index + 1 ? "✓" : `0${index + 1}`}</span>

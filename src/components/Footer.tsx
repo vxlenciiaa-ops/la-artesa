@@ -1,3 +1,4 @@
+import { CATEGORIES } from "../data/categories";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Brand from "./Brand";
@@ -19,9 +20,11 @@ export default function Footer() {
         <div className="footer-column">
           <h3>La tienda</h3>
           <Link to="/catalogo">Todos los productos</Link>
-          <Link to="/catalogo?categoria=Chorizos">Chorizos</Link>
-          <Link to="/catalogo?categoria=Salchichones">Salchichones</Link>
-          <Link to="/catalogo?categoria=Lotes">Lotes para regalar</Link>
+          {CATEGORIES.map(category => (
+            <Link key={category} to={`/catalogo?categoria=${encodeURIComponent(category)}`}>
+              {category}
+            </Link>
+          ))}
         </div>
 
         <div className="footer-column">
@@ -72,6 +75,7 @@ export default function Footer() {
         </div>
       </div>
 
+      <div className="footer-signature" aria-hidden="true">LA ARTESA</div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} La Artesa · Tienda de demostración</span>
         <span>Hecho con mimo y un poquito de pimentón.</span>

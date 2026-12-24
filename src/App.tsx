@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -20,6 +21,13 @@ import {
   ShippingPage,
 } from "./pages/InfoPages";
 
+
+function PageTransition({ path, children }: { path?: string; children: ReactNode }) {
+  return !path ? children : (
+    <div key={path} className="page-transition">{children}</div>
+  );
+}
+
 export default function App() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/admin");
@@ -30,51 +38,49 @@ export default function App() {
 
       {!isAdminRoute && <Header />}
 
-      <Routes>
-        {/* Tienda pública */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/catalogo" element={<CatalogPage />} />
-        <Route path="/producto/:slug" element={<ProductPage />} />
-        <Route path="/carrito" element={<CartPage />} />
-        <Route path="/seguimiento-pedido" element={<TrackOrderPage />} />
-        <Route path="/quienes-somos" element={<AboutPage />} />
-        <Route path="/envios" element={<ShippingPage />} />
-        <Route path="/preguntas-frecuentes" element={<FaqPage />} />
-        <Route path="/contacto" element={<ContactPage />} />
+      <PageTransition path={isAdminRoute ? undefined : location.pathname}>
+        <Routes>
+          {/* Tienda pública */}
+          <Route path="/" element={<HomePage />} />
+          <Route path="/catalogo" element={<CatalogPage />} />
+          <Route path="/producto/:slug" element={<ProductPage />} />
+          <Route path="/carrito" element={<CartPage />} />
+          <Route path="/seguimiento-pedido" element={<TrackOrderPage />} />
+          <Route path="/quienes-somos" element={<AboutPage />} />
+          <Route path="/envios" element={<ShippingPage />} />
+          <Route path="/preguntas-frecuentes" element={<FaqPage />} />
+          <Route path="/contacto" element={<ContactPage />} />
 
-        {/* Administración */}
-        <Route path="/admin" element={<AdminLoginPage />} />
+          {/* Administración */}
+          <Route path="/admin" element={<AdminLoginPage />} />
+          <Route
+            path="/admin/panel"
+            element={
+              <RequireAdmin>
+                <AdminPanelPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/admin/productos"
+            element={
+              <RequireAdmin>
+                <AdminProductsPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="/admin/pedidos"
+            element={
+              <RequireAdmin>
+                <AdminOrdersPage />
+              </RequireAdmin>
+            }
+          />
 
-        <Route
-          path="/admin/panel"
-          element={
-            <RequireAdmin>
-              <AdminPanelPage />
-            </RequireAdmin>
-          }
-        />
-
-        <Route
-          path="/admin/productos"
-          element={
-            <RequireAdmin>
-              <AdminProductsPage />
-            </RequireAdmin>
-          }
-        />
-
-        <Route
-          path="/admin/pedidos"
-          element={
-            <RequireAdmin>
-              <AdminOrdersPage />
-            </RequireAdmin>
-          }
-        />
-
-        {/* Página no encontrada */}
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </PageTransition>
 
       {!isAdminRoute && <Footer />}
     </>

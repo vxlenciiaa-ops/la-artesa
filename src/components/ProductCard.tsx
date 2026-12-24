@@ -1,3 +1,7 @@
+import { cardTilt } from "../utils/cardTilt";
+import type { MouseEvent } from "react";
+import { flyToCart } from "../utils/flyToCart";
+import { useReveal } from "../hooks/useReveal";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Product } from "../types/product";
@@ -8,18 +12,20 @@ export default function ProductCard({ product }: { product: Product }) {
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
 
+  const cardRef = useReveal<HTMLElement>();
   const variant = product.variants[0];
 
-  const handleAdd = () => {
+  const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
     if (!variant) return;
 
     addItem(product, variant);
+    flyToCart(event.currentTarget);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
   };
 
   return (
-    <article className="product-card">
+    <article ref={cardRef} {...cardTilt} className="product-card reveal">
       <Link to={`/producto/${product.slug}`} className="product-image-wrap">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} loading="lazy" />
@@ -53,7 +59,7 @@ export default function ProductCard({ product }: { product: Product }) {
                 <small>{variant.name}</small>
               </>
             ) : (
-              <strong>Próximamente</strong>
+              <span>Sin formato disponible</span>
             )}
           </div>
 
@@ -61,9 +67,10 @@ export default function ProductCard({ product }: { product: Product }) {
             className={`add-button ${added ? "added" : ""}`}
             onClick={handleAdd}
             disabled={!variant}
-            aria-label={`Añadir ${product.name} a la cesta`}
+            aria-live="polite"
           >
-            {added ? "✓" : "+"}
+            {!variant ? "Próximamente" : added ? "Añadido ✓" : "Añadir al carrito"}
+            <span className="sr-only"> · {product.name}</span>
           </button>
         </div>
       </div>

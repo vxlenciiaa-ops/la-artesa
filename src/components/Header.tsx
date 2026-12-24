@@ -1,10 +1,33 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import Brand from "./Brand";
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isCompact, setIsCompact] = useState(false);
+
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const updateHeader = () => {
+      const distance = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = distance > 0 ? Math.min(1, Math.max(0, window.scrollY / distance)) : 0;
+      header.current?.style.setProperty("--scroll-progress", String(progress));
+      setIsCompact(window.scrollY > 24);
+    };
+    updateHeader();
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    window.addEventListener("resize", updateHeader);
+    const observer = new ResizeObserver(updateHeader);
+    observer.observe(document.body);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateHeader);
+      window.removeEventListener("scroll", updateHeader);
+    };
+  }, []);
+
   const { itemCount } = useCart();
   const closeMenu = () => setMenuOpen(false);
 
@@ -14,7 +37,7 @@ export default function Header() {
         Selección artesana, de nuestra mesa a la tuya · Envíos a toda España
       </div>
 
-      <header className="site-header">
+      <header ref={header} className={`site-header${isCompact ? " is-compact" : ""}`}>
         <div className="header-inner">
           <button
             className="icon-button mobile-menu-button"
@@ -70,6 +93,7 @@ export default function Header() {
 
             <Link
               className="cart-link"
+              data-cart-link=""
               to="/carrito"
               aria-label={`Carrito, ${itemCount} productos`}
             >
@@ -83,6 +107,7 @@ export default function Header() {
             </Link>
           </div>
         </div>
+        <div className="scroll-progress" aria-hidden="true" />
       </header>
     </>
   );

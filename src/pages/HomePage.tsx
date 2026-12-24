@@ -1,3 +1,6 @@
+import Embers from "../components/Embers";
+import { cardTilt } from "../utils/cardTilt";
+import { useReveal } from "../hooks/useReveal";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import { Link } from "react-router-dom";
@@ -9,57 +12,89 @@ export default function HomePage() {
   usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
   const { products, loading, error } = useProducts();
 
-  const featured = products.filter((product) => product.featured);
+  const categoryHeading = useReveal<HTMLDivElement>();
+  const featuredHeading = useReveal<HTMLDivElement>();
+  const categoriesRef = useReveal<HTMLDivElement>();
+  const storyRef = useReveal<HTMLElement>();
+  const closingRef = useReveal<HTMLElement>();
+  const selection = CATEGORIES.map(category => ({
+    category,
+    product: products.find(item => item.category === category),
+  }));
+  const featured = selection.flatMap(({ product }) => product ? [product] : []);
 
   return (
     <>
       <section className="hero">
+        {/* Fotografía ilustrativa provisional; sustituir por fotografía real de la fábrica. */}
         <img
           className="hero-photo"
-          src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=2200&q=90"
-          alt="Mesa de campo preparada para compartir productos artesanos"
+          src="/images/hero-embutidos-la-artesa.jpg"
+          alt="Embutidos artesanales de La Artesa sobre madera oscura (imagen ilustrativa)"
+          fetchPriority="high"
         />
-        <div className="hero-overlay" />
+        <div className="hero-overlay" aria-hidden="true" />
+        <Embers />
         <div className="hero-content">
-          <span className="eyebrow light-eyebrow">EL SABOR DE LO AUTÉNTICO</span>
-          <h1>Lo bueno<br />se comparte.</h1>
-          <p>Embutidos de nuestra tierra, escogidos con calma y preparados para llegar a tu mesa.</p>
-          <Link to="/catalogo" className="button button-cream">
-            Descubre la tienda <span>→</span>
-          </Link>
-          <span className="hero-note">Una empresa familiar · El sabor de nuestra tierra</span>
+          <span className="eyebrow light-eyebrow">FÁBRICA DE EMBUTIDOS CASEROS</span>
+          <h1>El <em>sabor</em> de lo que nunca debería perderse.</h1>
+          <p>Morcilla, tasajo de venado, chorizo y salchichón elaborados en nuestra fábrica como siempre: recetas de familia y el tiempo que merece lo bien hecho.</p>
+          <div className="hero-actions">
+            <Link to="/catalogo" className="button button-primary">
+              Ver catálogo <span aria-hidden="true">→</span>
+            </Link>
+            <Link to="/#origen" className="button button-gold-outline">
+              Nuestra historia <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+          <ul className="hero-points">
+            <li>Recetas tradicionales</li>
+            <li>Elaboración propia</li>
+            <li>Hecho en nuestra fábrica</li>
+          </ul>
         </div>
-        <div className="hero-index"><span>01</span> / 03</div>
       </section>
 
+      <div className="specialty-marquee">
+        <div className="specialty-track">
+          {[0, 1].map(copy => (
+            <div className="specialty-copy" key={copy} aria-hidden={copy === 1}>
+              {["MORCILLA", "TASAJO DE VENADO", "CHORIZO", "SALCHICHÓN"].map(name => (
+                <span key={name}>{name} <b aria-hidden="true">✦</b></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <section className="trust-strip" aria-label="Ventajas de La Artesa">
-        <div><span className="trust-icon">✳</span><strong>Elaboración propia</strong><small>Tradición y cuidado</small></div>
-        <div><span className="trust-icon">⌁</span><strong>Calidad artesanal</strong><small>El sabor de siempre</small></div>
-        <div><span className="trust-icon">♡</span><strong>Hecho para compartir</strong><small>Como las cosas de antes</small></div>
+        <div><span className="trust-icon" aria-hidden="true">✦</span><strong>Elaboración artesanal</strong><small>Desde nuestra fábrica</small></div>
+        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Cuatro especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
+        <div><span className="trust-icon" aria-hidden="true">✓</span><strong>Compra como invitado</strong><small>Sin registrarte</small></div>
+        <div><span className="trust-icon" aria-hidden="true">⌖</span><strong>Seguimiento de pedido</strong><small>Con tu código privado</small></div>
       </section>
 
       <section className="section category-section">
-        <div className="section-heading">
+        <div ref={categoryHeading} className="section-heading reveal">
           <div>
-            <span className="eyebrow">DE LA DESPENSA</span>
-            <h2>Un sabor para cada momento</h2>
+            <span className="eyebrow">NUESTRA SELECCIÓN</span>
+            <h2>Nuestras especialidades</h2>
           </div>
           <Link className="text-link" to="/catalogo">
-            Ver toda la tienda <span>→</span>
+            Ver todo el catálogo <span>→</span>
           </Link>
         </div>
 
-        <div className="category-grid">
-          {CATEGORIES.map((category, index) => {
-            const categoryProduct = products.find(
-              (product) => product.category === category
-            );
-
+        <div ref={categoriesRef} className="category-grid">
+          {selection.map(({ category, product: categoryProduct }, index) => {
             return (
               <Link
                 to={`/catalogo?categoria=${encodeURIComponent(category)}`}
-                className={`category-tile category-tile-${index + 1}`}
+                className={`category-tile reveal category-tile-${index + 1}`}
                 key={category}
+                data-number={String(index + 1).padStart(2, "0")}
+                aria-label={`${category} · Ver productos`}
+                {...cardTilt}
               >
                 {categoryProduct?.image_url ? (
                   <img src={categoryProduct.image_url} alt="" loading="lazy" />
@@ -70,9 +105,9 @@ export default function HomePage() {
                 )}
                 <span className="category-shade" />
                 <span className="category-tile-copy">
-                  <small>Descubre nuestros productos</small>
+                  <small>Especialidad de la casa</small>
                   <strong>{category}</strong>
-                  <i>Explorar <b>↗</b></i>
+                  <i>Ver productos <b>↗</b></i>
                 </span>
               </Link>
             );
@@ -81,10 +116,10 @@ export default function HomePage() {
       </section>
 
       <section className="section featured-section">
-        <div className="section-heading">
+        <div ref={featuredHeading} className="section-heading reveal">
           <div>
             <span className="eyebrow">SELECCIÓN DE LA CASA</span>
-            <h2>Para poner en el centro</h2>
+            <h2>Productos destacados</h2>
           </div>
           <p>Los sabores de La Artesa, directamente a tu mesa.</p>
         </div>
@@ -117,11 +152,12 @@ export default function HomePage() {
         )}
       </section>
 
-      <section className="story-banner" id="origen">
+      <section ref={storyRef} className="story-banner reveal" id="origen">
+        {/* Fotografía ilustrativa de la portada. */}
         <div className="story-image">
           <img
-            src="https://images.unsplash.com/photo-1516594798947-e65505dbb29d?auto=format&fit=crop&w=1200&q=85"
-            alt="Paisaje de campo al atardecer"
+            src="/images/hero-embutidos-la-artesa.jpg"
+            alt=""
             loading="lazy"
           />
         </div>
@@ -136,7 +172,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="closing-note">
+      <section ref={closingRef} className="closing-note reveal">
         <span className="closing-mark">❧</span>
         <p>Una buena mesa no necesita mucho.<br /><em>Solo algo que merezca la pena compartir.</em></p>
         <Link to="/catalogo" className="text-link">

@@ -3849,3 +3849,164 @@ body:has(.cart-page) { overflow-x: clip; }
     scroll-behavior: auto !important;
   }
 }
+
+/* =========================================================
+   LA ARTESA · IDENTIDAD CINEMATOGRÁFICA — Entrega 4
+   ========================================================= */
+
+/* La cabecera sticky debe seguir al viewport y no a un body desplazable. */
+body:has(.site-header) { overflow-x: clip; }
+#origen { scroll-margin-top: 110px; }
+
+/* Fotografía, brasas y contenido se apilan dentro del hero. */
+.hero .hero-content { z-index: 1; }
+.embers {
+  container-type: size;
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.embers i {
+  position: absolute;
+  top: 100%;
+  border-radius: 50%;
+  background: #E8C37A;
+  box-shadow: 0 0 5px #E8C37A, 0 0 13px rgb(232 137 52 / .85);
+}
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .embers { display: block; }
+  .embers i { animation: ember-rise linear infinite; }
+}
+@keyframes ember-rise {
+  0% { transform: translate(0,0); opacity: 0; }
+  18% { opacity: .85; }
+  55% { opacity: .6; transform: translate(var(--drift),-55cqh); }
+  100% { opacity: 0; transform: translate(calc(var(--drift) * -.5),-100cqh); }
+}
+@keyframes artesa-breathe { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+/* Las dos mitades tienen el mismo ancho, incluso en pantallas ultrapanorámicas. */
+.specialty-marquee {
+  overflow: hidden;
+  background: var(--burdeos);
+  color: var(--crema);
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+  font: 700 clamp(11px,1vw,14px)/1.5 "DM Sans", sans-serif;
+  letter-spacing: .22em;
+}
+.specialty-track { display: flex; width: max-content; min-width: 200%; max-width: none; }
+.specialty-copy { flex: 1 0 auto; display: flex; justify-content: space-around; }
+.specialty-copy span { display: flex; align-items: center; justify-content: space-around; flex: 1 0 auto; white-space: nowrap; }
+.specialty-copy b { padding-inline: clamp(24px,4vw,82px); color: var(--dorado); }
+@keyframes specialty-loop { to { transform: translateX(-50%); } }
+
+/* Tarjetas. Reservamos ::after para el borde de categoría. */
+.category-tile, .product-card { position: relative; isolation: isolate; }
+.category-tile::before {
+  content: attr(data-number);
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 16px;
+  font: 600 clamp(74px,7vw,114px)/1.05 var(--serif);
+  letter-spacing: -.06em;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(185 155 112 / .59);
+  pointer-events: none;
+}
+.category-tile-copy { z-index: 3; }
+.category-shade { pointer-events: none; }
+@media (max-width: 760px) {
+  .category-tile::before { font-size: clamp(40px,11vw,62px); right: 11px; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .specialty-marquee:hover .specialty-track { animation-play-state: paused; }
+  .category-tile, .product-card { transition: transform .22s ease-out; }
+  .category-tile:hover, .product-card:hover {
+    transform: perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-5px);
+  }
+  .category-shade::after, .product-card::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 32%, rgb(255 246 220 / .26) 49%, transparent 66%);
+    transform: translateX(-130%);
+  }
+  .category-tile:hover .category-shade::after, .product-card:hover::after {
+    animation: artesa-sheen .7s ease;
+  }
+}
+@keyframes artesa-sheen { to { transform: translateX(130%); } }
+
+/* Cabecera y cesta */
+.scroll-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--dorado), var(--rojo-logo));
+  transform-origin: left;
+  transform: scaleX(var(--scroll-progress,0));
+  pointer-events: none;
+}
+.cart-flight {
+  position: fixed;
+  z-index: 1000;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--rojo-logo);
+  box-shadow: 0 0 12px rgb(227 6 19 / .55);
+  pointer-events: none;
+}
+@keyframes cart-beat {
+  0%,100% { transform: scale(1); }
+  48% { transform: scale(1.45); }
+}
+
+/* Firma y transiciones */
+.footer-signature {
+  text-align: center;
+  font: 600 clamp(4.5rem,14vw,13rem)/.85 var(--serif);
+  letter-spacing: -.025em;
+  word-spacing: .07em;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(185 155 112 / .46);
+  margin: 0 auto;
+  padding: .12em 0 .24em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+@media (max-width: 475px) {
+  .footer-signature { transform: scaleX(.78); }
+}
+@media (max-width: 360px) {
+  .footer-signature { transform: scaleX(.69); }
+}
+@keyframes artesa-seal { from { transform: rotate(-12deg); } to { transform: rotate(348deg); } }
+@keyframes artesa-curtain { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes artesa-page { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-photo { animation: artesa-breathe 18s ease-in-out infinite alternate; }
+  .specialty-track { animation: specialty-loop 26s linear infinite; }
+
+  .cart-pulse .cart-count { animation: cart-beat .45s ease; }
+  .story-seal { animation: artesa-seal 40s linear infinite; }
+  .section-heading.reveal.reveal-ready:not(.is-visible) { transform: none; opacity: 1; }
+  .section-heading.reveal-ready:not(.is-visible) h2 { clip-path: inset(0 100% 0 0); }
+  .section-heading.reveal.is-visible { animation: none; }
+  .section-heading.reveal.is-visible h2 { animation: artesa-curtain .8s ease; }
+  .page-transition { animation: artesa-page .45s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .specialty-track { width: 100%; min-width: 0; }
+  .specialty-copy { flex: 1; flex-wrap: wrap; justify-content: center; gap: 8px 18px; }
+  .specialty-copy span { flex: none; }
+  .specialty-copy b { padding-inline: 8px 0; }
+  .specialty-copy[aria-hidden="true"], .cart-flight { display: none; }
+}

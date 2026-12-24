@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+import { flyToCart } from "../utils/flyToCart";
 import { CATEGORIES } from "../data/categories";
 import { usePageMeta } from "../hooks/usePageMeta";
 import NotFoundPage from "./NotFoundPage";
@@ -198,10 +200,11 @@ export default function ProductPage() {
     (row) => nutrition[row.key] !== null && nutrition[row.key] !== undefined
   );
 
-  const handleAdd = () => {
+  const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
     if (!variant) return;
 
     addItem(product, variant, quantity);
+    flyToCart(event.currentTarget);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1800);
   };

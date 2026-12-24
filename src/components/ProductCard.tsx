@@ -1,3 +1,6 @@
+import { cardTilt } from "../utils/cardTilt";
+import type { MouseEvent } from "react";
+import { flyToCart } from "../utils/flyToCart";
 import { useReveal } from "../hooks/useReveal";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,16 +15,17 @@ export default function ProductCard({ product }: { product: Product }) {
   const cardRef = useReveal<HTMLElement>();
   const variant = product.variants[0];
 
-  const handleAdd = () => {
+  const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
     if (!variant) return;
 
     addItem(product, variant);
+    flyToCart(event.currentTarget);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1500);
   };
 
   return (
-    <article ref={cardRef} className="product-card reveal">
+    <article ref={cardRef} {...cardTilt} className="product-card reveal">
       <Link to={`/producto/${product.slug}`} className="product-image-wrap">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} loading="lazy" />

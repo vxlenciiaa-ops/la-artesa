@@ -1,3 +1,5 @@
+import Embers from "../components/Embers";
+import { cardTilt } from "../utils/cardTilt";
 import { useReveal } from "../hooks/useReveal";
 import { usePageMeta } from "../hooks/usePageMeta";
 
@@ -10,6 +12,8 @@ export default function HomePage() {
   usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
   const { products, loading, error } = useProducts();
 
+  const categoryHeading = useReveal<HTMLDivElement>();
+  const featuredHeading = useReveal<HTMLDivElement>();
   const categoriesRef = useReveal<HTMLDivElement>();
   const storyRef = useReveal<HTMLElement>();
   const closingRef = useReveal<HTMLElement>();
@@ -30,6 +34,7 @@ export default function HomePage() {
           fetchPriority="high"
         />
         <div className="hero-overlay" aria-hidden="true" />
+        <Embers />
         <div className="hero-content">
           <span className="eyebrow light-eyebrow">FÁBRICA DE EMBUTIDOS CASEROS</span>
           <h1>El <em>sabor</em> de lo que nunca debería perderse.</h1>
@@ -50,6 +55,18 @@ export default function HomePage() {
         </div>
       </section>
 
+      <div className="specialty-marquee">
+        <div className="specialty-track">
+          {[0, 1].map(copy => (
+            <div className="specialty-copy" key={copy} aria-hidden={copy === 1}>
+              {["MORCILLA", "TASAJO DE VENADO", "CHORIZO", "SALCHICHÓN"].map(name => (
+                <span key={name}>{name} <b aria-hidden="true">✦</b></span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
       <section className="trust-strip" aria-label="Ventajas de La Artesa">
         <div><span className="trust-icon" aria-hidden="true">✦</span><strong>Elaboración artesanal</strong><small>Desde nuestra fábrica</small></div>
         <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Cuatro especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
@@ -58,7 +75,7 @@ export default function HomePage() {
       </section>
 
       <section className="section category-section">
-        <div className="section-heading">
+        <div ref={categoryHeading} className="section-heading reveal">
           <div>
             <span className="eyebrow">NUESTRA SELECCIÓN</span>
             <h2>Nuestras especialidades</h2>
@@ -75,6 +92,9 @@ export default function HomePage() {
                 to={`/catalogo?categoria=${encodeURIComponent(category)}`}
                 className={`category-tile reveal category-tile-${index + 1}`}
                 key={category}
+                data-number={String(index + 1).padStart(2, "0")}
+                aria-label={`${category} · Ver productos`}
+                {...cardTilt}
               >
                 {categoryProduct?.image_url ? (
                   <img src={categoryProduct.image_url} alt="" loading="lazy" />
@@ -96,7 +116,7 @@ export default function HomePage() {
       </section>
 
       <section className="section featured-section">
-        <div className="section-heading">
+        <div ref={featuredHeading} className="section-heading reveal">
           <div>
             <span className="eyebrow">SELECCIÓN DE LA CASA</span>
             <h2>Productos destacados</h2>

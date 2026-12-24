@@ -75,6 +75,7 @@ export default function Footer() {
         </div>
       </div>
 
+      <div className="footer-signature" aria-hidden="true">LA ARTESA</div>
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} La Artesa · Tienda de demostración</span>
         <span>Hecho con mimo y un poquito de pimentón.</span>

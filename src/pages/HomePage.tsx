@@ -1,3 +1,4 @@
+import { useReveal } from "../hooks/useReveal";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import { Link } from "react-router-dom";
@@ -9,7 +10,14 @@ export default function HomePage() {
   usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
   const { products, loading, error } = useProducts();
 
-  const featured = products.filter((product) => product.featured);
+  const categoriesRef = useReveal<HTMLDivElement>();
+  const storyRef = useReveal<HTMLElement>();
+  const closingRef = useReveal<HTMLElement>();
+  const selection = CATEGORIES.map(category => ({
+    category,
+    product: products.find(item => item.category === category),
+  }));
+  const featured = selection.flatMap(({ product }) => product ? [product] : []);
 
   return (
     <>
@@ -52,24 +60,20 @@ export default function HomePage() {
       <section className="section category-section">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">DE LA DESPENSA</span>
-            <h2>Un sabor para cada momento</h2>
+            <span className="eyebrow">NUESTRA SELECCIÓN</span>
+            <h2>Nuestras especialidades</h2>
           </div>
           <Link className="text-link" to="/catalogo">
-            Ver toda la tienda <span>→</span>
+            Ver todo el catálogo <span>→</span>
           </Link>
         </div>
 
-        <div className="category-grid">
-          {CATEGORIES.map((category, index) => {
-            const categoryProduct = products.find(
-              (product) => product.category === category
-            );
-
+        <div ref={categoriesRef} className="category-grid">
+          {selection.map(({ category, product: categoryProduct }, index) => {
             return (
               <Link
                 to={`/catalogo?categoria=${encodeURIComponent(category)}`}
-                className={`category-tile category-tile-${index + 1}`}
+                className={`category-tile reveal category-tile-${index + 1}`}
                 key={category}
               >
                 {categoryProduct?.image_url ? (
@@ -81,9 +85,9 @@ export default function HomePage() {
                 )}
                 <span className="category-shade" />
                 <span className="category-tile-copy">
-                  <small>Descubre nuestros productos</small>
+                  <small>Especialidad de la casa</small>
                   <strong>{category}</strong>
-                  <i>Explorar <b>↗</b></i>
+                  <i>Ver productos <b>↗</b></i>
                 </span>
               </Link>
             );
@@ -95,7 +99,7 @@ export default function HomePage() {
         <div className="section-heading">
           <div>
             <span className="eyebrow">SELECCIÓN DE LA CASA</span>
-            <h2>Para poner en el centro</h2>
+            <h2>Productos destacados</h2>
           </div>
           <p>Los sabores de La Artesa, directamente a tu mesa.</p>
         </div>
@@ -128,11 +132,12 @@ export default function HomePage() {
         )}
       </section>
 
-      <section className="story-banner" id="origen">
+      <section ref={storyRef} className="story-banner reveal" id="origen">
+        {/* Fotografía ilustrativa de la portada. */}
         <div className="story-image">
           <img
-            src="https://images.unsplash.com/photo-1516594798947-e65505dbb29d?auto=format&fit=crop&w=1200&q=85"
-            alt="Paisaje de campo al atardecer"
+            src="/images/hero-embutidos-la-artesa.jpg"
+            alt=""
             loading="lazy"
           />
         </div>
@@ -147,7 +152,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="closing-note">
+      <section ref={closingRef} className="closing-note reveal">
         <span className="closing-mark">❧</span>
         <p>Una buena mesa no necesita mucho.<br /><em>Solo algo que merezca la pena compartir.</em></p>
         <Link to="/catalogo" className="text-link">

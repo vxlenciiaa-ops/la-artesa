@@ -63,8 +63,8 @@ export default function CatalogPage() {
     <main className="catalog-page">
       <PageIntro
         eyebrow="LA DESPENSA"
-        title="Nuestros embutidos"
-        text="Descubre los sabores de La Artesa."
+        title="Nuestras especialidades"
+        text="Morcilla, tasajo de venado, chorizo y salchichón, elaborados en nuestra fábrica."
       />
 
       {loading ? (

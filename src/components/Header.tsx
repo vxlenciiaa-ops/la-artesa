@@ -1,15 +1,21 @@
+import ProductSearch from "./ProductSearch";
+import { Heart } from "./FavoriteButton";
+import { useFavorites } from "../hooks/useFavorites";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import Brand from "./Brand";
 
 export default function Header() {
+  const favorites = useFavorites();
+  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
 
   const location = useLocation();
   useEffect(() => {
     setMenuOpen(false);
+    setSearchOpen(false);
   }, [location.key]);
 
   const header = useRef<HTMLElement>(null);
@@ -113,16 +119,20 @@ export default function Header() {
           </nav>
 
           <div className="header-actions">
-            <Link
+            <button type="button"
               className="icon-button search-trigger"
-              onClick={closeMenu}
+              onClick={() => { closeMenu(); setSearchOpen(true); }}
               aria-label="Buscar productos"
-              to="/catalogo?buscar="
+              aria-haspopup="dialog"
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="10.8" cy="10.8" r="6.8" />
                 <path d="m16 16 4.5 4.5" />
               </svg>
+            </button>
+            <Link className="icon-button favorites-link" to="/catalogo?favoritos=1"
+              aria-label="Mis favoritos" onClick={closeMenu}>
+              <Heart filled={favorites.length > 0} />
             </Link>
 
             <Link
@@ -144,6 +154,7 @@ export default function Header() {
         </div>
         <div className="scroll-progress" aria-hidden="true" />
       </header>
+      {searchOpen && <ProductSearch close={() => setSearchOpen(false)} />}
     </>
   );
 }

@@ -5,7 +5,8 @@ import { useReveal } from "../hooks/useReveal";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Product } from "../types/product";
-import { formatPrice } from "../data/products";
+import FavoriteButton from "./FavoriteButton";
+import PiecePrice from "./PiecePrice";
 import { useCart } from "../context/CartContext";
 
 export default function ProductCard({ product }: { product: Product }) {
@@ -13,7 +14,9 @@ export default function ProductCard({ product }: { product: Product }) {
   const [added, setAdded] = useState(false);
 
   const cardRef = useReveal<HTMLElement>();
-  const variant = product.variants[0];
+  const [selected, setSelected] = useState("");
+  const variant = product.variants.find(item => item.id === selected) ?? product.variants[0];
+  const detail = `/producto/${product.slug}` + (selected ? "?formato=" + encodeURIComponent(selected) : "");
 
   const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
     if (!variant) return;
@@ -26,7 +29,8 @@ export default function ProductCard({ product }: { product: Product }) {
 
   return (
     <article ref={cardRef} {...cardTilt} className="product-card reveal">
-      <Link to={`/producto/${product.slug}`} className="product-image-wrap">
+      <FavoriteButton product={product} />
+      <Link to={detail} className="product-image-wrap">
         {product.image_url ? (
           <img src={product.image_url} alt={product.name} loading="lazy" />
         ) : (
@@ -47,21 +51,27 @@ export default function ProductCard({ product }: { product: Product }) {
       <div className="product-card-copy">
         <span className="product-category">{product.category}</span>
 
-        <Link to={`/producto/${product.slug}`} className="product-title">
+        <Link to={detail} className="product-title">
           {product.name}
         </Link>
 
         <div className="product-card-bottom">
-          <div>
-            {variant ? (
-              <>
-                <strong>{formatPrice(variant.price)}</strong>
-                <small>{variant.name}</small>
-              </>
-            ) : (
-              <span>Sin formato disponible</span>
-            )}
-          </div>
+          {variant ? (
+            <>
+              {product.variants.length > 1 ? (
+                <select className="card-format" aria-label={`Formato de ${product.name}`}
+                  value={variant.id} onChange={event => {
+                    setSelected(event.target.value);
+                    setAdded(false);
+                  }}>
+                  {product.variants.map(item => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              ) : <span className="single-format">{variant.name}</span>}
+              <PiecePrice variant={variant} />
+            </>
+          ) : <span>Sin formato disponible</span>}
 
           <button
             className={`add-button ${added ? "added" : ""}`}

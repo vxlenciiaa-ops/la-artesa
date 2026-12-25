@@ -1,3 +1,5 @@
+import { useFavorites } from "../hooks/useFavorites";
+import { searchProducts } from "../utils/productSearch";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,14 +13,16 @@ export default function CatalogPage() {
   usePageMeta({ title: "Catálogo | La Artesa", description: "Consulta el catálogo y las categorías de productos de La Artesa." });
   const { products, loading, error } = useProducts();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState(searchParams.get("buscar") || "");
+  const favorites = useFavorites();
+  const savedOnly = searchParams.get("favoritos") === "1";
+  const search = searchParams.get("buscar") || "";
   const [sort, setSort] = useState("featured");
 
   const location = useLocation();
   const searchInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (loading || error || !searchParams.has("buscar")) return;
+    if (loading || error || searchParams.get("buscar") !== "") return;
     const frame = requestAnimationFrame(() => {
       searchInput.current?.focus({ preventScroll: true });
       searchInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
@@ -31,21 +35,10 @@ export default function CatalogPage() {
   const categories = ["Todos", ...CATEGORIES];
 
   const filteredProducts = useMemo(() => {
-    const result = products.filter((product) => {
-      const matchesCategory =
-        selectedCategory === "Todos" ||
-        product.category === selectedCategory;
-
-      const query = search.trim().toLocaleLowerCase("es");
-
-      const matchesSearch =
-        !query ||
-        `${product.name} ${product.category} ${product.origin || ""}`
-          .toLocaleLowerCase("es")
-          .includes(query);
-
-      return matchesCategory && matchesSearch;
-    });
+    const result = searchProducts(products.filter(product =>
+      (!savedOnly || favorites.includes(product.id)) &&
+      (selectedCategory === "Todos" || product.category === selectedCategory)
+    ), search);
 
     return [...result].sort((a, b) => {
       const priceA = a.variants[0]?.price ?? 0;
@@ -55,9 +48,10 @@ export default function CatalogPage() {
       if (sort === "price-high") return priceB - priceA;
       if (sort === "name") return a.name.localeCompare(b.name, "es");
 
+      if (search.trim()) return 0;
       return Number(b.featured) - Number(a.featured);
     });
-  }, [products, selectedCategory, search, sort]);
+  }, [products, selectedCategory, search, sort, favorites, savedOnly]);
 
   const selectCategory = (category: string) => {
     const next = new URLSearchParams(searchParams);
@@ -76,8 +70,8 @@ export default function CatalogPage() {
     <main className="catalog-page">
       <PageIntro
         eyebrow="LA DESPENSA"
-        title="Nuestras especialidades"
-        text="Morcilla, tasajo de venado, chorizo y salchichón, elaborados en nuestra fábrica."
+        title={savedOnly ? "Mis favoritos" : "Nuestras especialidades"}
+        text={savedOnly ? "Tu selección en este dispositivo." : "Morcilla, tasajo de venado, chorizo y salchichón, elaborados en nuestra fábrica."}
       />
 
       {loading ? (
@@ -91,6 +85,7 @@ export default function CatalogPage() {
         </div>
       ) : (
         <>
+          {savedOnly && <Link className="back-to-shop" to="/catalogo">Ver todo el catálogo</Link>}
           <div className="catalog-tools">
             <div className="category-filters" aria-label="Filtrar por categoría">
               {categories.map((category) => (
@@ -118,7 +113,12 @@ export default function CatalogPage() {
                   ref={searchInput}
                   type="search"
                   value={search}
-                  onChange={(event) => setSearch(event.target.value)}
+                  onChange={event => {
+                    const next = new URLSearchParams(searchParams);
+                    if (event.target.value) next.set("buscar", event.target.value);
+                    else next.delete("buscar");
+                    setSearchParams(next, { replace: true, preventScrollReset: true });
+                  }}
                   placeholder="Buscar en la despensa"
                   aria-label="Buscar productos"
                 />
@@ -144,7 +144,13 @@ export default function CatalogPage() {
             </span>
           </div>
 
-          {!filteredProducts.length && !search.trim() && CATEGORIES.some(name => name === selectedCategory) ? (
+          {savedOnly && !products.some(item => favorites.includes(item.id)) ? (
+            <div className="empty-results">
+              <h2>Tu selección está vacía</h2>
+              <p>Pulsa el corazón de un producto para guardarlo aquí.</p>
+              <Link className="button button-primary" to="/catalogo">Explorar la tienda</Link>
+            </div>
+          ) : !savedOnly && !filteredProducts.length && !search.trim() && CATEGORIES.some(name => name === selectedCategory) ? (
             <div className="empty-results">
               <h2>{selectedCategory} · Próximamente</h2>
               <p>Estamos preparando esta especialidad.</p>
@@ -173,8 +179,7 @@ export default function CatalogPage() {
               <button
                 className="text-link"
                 onClick={() => {
-                  setSearch("");
-                  selectCategory("Todos");
+                  setSearchParams(savedOnly ? { favoritos: "1" } : {});
                 }}
               >
                 Limpiar búsqueda →

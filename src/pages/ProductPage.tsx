@@ -1,10 +1,13 @@
+import { createPortal } from "react-dom";
+import FavoriteButton from "../components/FavoriteButton";
+import PiecePrice from "../components/PiecePrice";
 import type { MouseEvent } from "react";
 import { flyToCart } from "../utils/flyToCart";
 import { CATEGORIES } from "../data/categories";
 import { usePageMeta } from "../hooks/usePageMeta";
 import NotFoundPage from "./NotFoundPage";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import ProductCard from "../components/ProductCard";
 import { formatPrice } from "../data/products";
 import { useCart } from "../context/CartContext";
@@ -80,7 +83,29 @@ export default function ProductPage() {
     permanentNoindex: !product,
   });
 
-  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [params, setParams] = useSearchParams();
+  const selectedVariantId = params.get("formato");
+  const purchase = useRef<HTMLDivElement>(null);
+  const [pastPurchase, setPastPurchase] = useState(false);
+
+  useEffect(() => {
+    const element = purchase.current;
+    if (!element) return;
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const update = () => {
+      setPastPurchase(mobile.matches && element.getBoundingClientRect().bottom <= 0);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      observer.disconnect();
+    };
+  }, [product]);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
@@ -270,7 +295,10 @@ export default function ProductPage() {
         </div>
 
         <div className="product-detail-copy">
-          <span className="eyebrow">{product.category}</span>
+          <div className="detail-heading">
+            <span className="eyebrow">{product.category}</span>
+            <FavoriteButton product={product} />
+          </div>
           <h1>{product.name}</h1>
 
           <p className="detail-description">
@@ -288,23 +316,34 @@ export default function ProductPage() {
                       name="variant"
                       value={item.id}
                       checked={variant?.id === item.id}
-                      onChange={() => setSelectedVariantId(item.id)}
+                      onChange={() => {
+                        const next = new URLSearchParams(params);
+                        next.set("formato", item.id);
+                        setParams(next, { replace: true, preventScrollReset: true });
+                        setAdded(false);
+                      }}
                     />
                     <span>{item.name} · {formatPrice(item.price)}</span>
                   </label>
                 ))}
               </fieldset>
 
-              {variant && (
-                <div className="price-line" aria-live="polite">
-                  <strong className="detail-price">{formatPrice(variant.price)}</strong>
-                  {variant.approx_weight_grams != null && variant.approx_weight_grams > 0 && (
-                    <small>{formatPrice(variant.price * 1000 / variant.approx_weight_grams)} / kg aprox.</small>
-                  )}
-                </div>
+              {variant && <PiecePrice variant={variant} />}
+
+              {variant && pastPurchase && createPortal(
+                <div className="mobile-purchase">
+                  <div>
+                    <strong>{product.name}</strong>
+                    <small>{quantity} × {variant.name}</small>
+                  </div>
+                  <button type="button" className={`button add-to-cart${added ? " added" : ""}`}
+                    onClick={handleAdd} aria-live="polite">
+                    {added ? "Añadido ✓" : `Añadir · ${formatPrice(variant.price * quantity)}`}
+                  </button>
+                </div>, document.body
               )}
 
-              <div className="detail-purchase">
+              <div className="detail-purchase" ref={purchase}>
                 <div className="quantity-control">
                   <button
                     onClick={() => setQuantity(Math.max(1, quantity - 1))}

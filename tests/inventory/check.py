@@ -44,7 +44,7 @@ def buyer(oid):
    c.execute(line,(oid,vid))
    c.commit()
    return oid
-  except pg.errors.RaiseException as ex:
+  except pg.Error as ex:
    assert 'suficientes' in str(ex)
    c.rollback()
 with ThreadPoolExecutor(2) as pool:
@@ -94,14 +94,14 @@ try:
  with db.transaction():
   db.execute(line,(oid,vid))
   db.execute("insert into order_items(order_id,variant_id,quantity) values(%s,%s,10)",(oid,vid))
-except pg.errors.RaiseException: pass
+except pg.Error as ex: assert ex.sqlstate=="LA410"
 else: raise AssertionError("El segundo artículo supera las existencias")
 assert available()==10
 print("OK · reversión conjunta de líneas cuando falta stock dentro de una transacción")
 for qty in ('0.500', '1.500', '2.001', 'NaN'):
  try:
   db.execute('insert into order_items(order_id,variant_id,quantity) values(%s,%s,%s)',(oid,vid,qty))
- except pg.errors.RaiseException as ex:
+ except pg.Error as ex:
   assert 'entero de piezas' in str(ex)
  else: raise AssertionError(qty)
 assert available()==10

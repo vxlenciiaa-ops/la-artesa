@@ -135,7 +135,7 @@ begin
     join public.products p on p.id=v.product_id join public.categories c on c.id=p.category_id
     where a.variant_id=new.variant_id and v.active and p.active and c.active for update of a;
   if not found or u.soon or new.quantity>u.physical-artesa_stock.reserved(new.variant_id)
-    then raise exception 'No hay unidades suficientes para este formato.'; end if;
+    then raise sqlstate 'LA410' using message='No hay unidades suficientes para este formato.'; end if;
   insert into artesa_stock.holds(item_id,order_id,variant_id,qty,expires,state)
     values(new.id,new.order_id,new.variant_id,new.quantity,clock_timestamp()+interval '15 minutes','held');
   return new;

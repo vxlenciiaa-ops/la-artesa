@@ -25,3 +25,11 @@ Solo en una base PostgreSQL 16 local vacía y desechable, con un usuario de prue
 3. Ejecutar tests/inventory/check.py con Python y la misma conexión local configurada mediante las variables PG de PostgreSQL.
 
 Descartar la base de pruebas después. Desactivar la bandera del cliente por sí sola no desinstala los disparadores.
+
+## Actualización 05B · Pedido atómico
+
+La versión original de create-order escribe en dos llamadas separadas. La nueva versión necesita 05_inventario.sql y después 05b_pedido.sql en una base aislada. No activar parcialmente. Revisar antes con 05b_revision.sql (solo lectura), verificar el trigger de historial y los permisos de las funciones y de las tablas. Revisar en particular TRUNCATE, REFERENCES y TRIGGER antes del despliegue. El entorno de prueba debe tener la función consume_rate_limit y los secretos de su propio proyecto.
+
+Solo en pruebas, publicar allí supabase/functions/create-order/index.ts junto con esa versión del esquema y probar como invitado. El RPC de escritura solo se concede al rol de servicio. Los precios se obtienen del servidor. Una solicitud que llega dos veces con el mismo identificador se rechaza la segunda vez. La pestaña conserva el identificador de reintento para la misma cesta, sin datos de contacto. Si se perdió la primera respuesta no se devuelve el código privado de nuevo. Los clientes antiguos sin identificador no cuentan con protección entre reintentos. Verificar los casos de error antes de plantear la puesta en producción.
+
+Los tests adicionales requieren ejecutar tests/inventory/checkout_fixture.sql después de check.py, instalar 05b_pedido.sql y ejecutar tests/inventory/checkout.py en la misma base desechable. Se simula el historial de alta. No se han verificado las políticas, funciones ni credenciales del proyecto real.

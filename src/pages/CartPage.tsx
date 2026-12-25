@@ -1,6 +1,6 @@
 import { availability, inventoryEnabled, limitOf, type Availability } from "../lib/inventory";
 import { usePageMeta } from "../hooks/usePageMeta";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import { formatPrice } from "../data/products";
@@ -20,6 +20,7 @@ export default function CartPage() {
   } = useCart();
 
   const [step, setStep] = useState(1);
+  const attempt = useRef<{ cart: string; id: string } | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -74,13 +75,28 @@ export default function CartPage() {
           return;
         }
       }
+      // No almacenar datos del cliente ni el código de seguimiento en el navegador.
+      const cart = JSON.stringify(items.map(i => [i.variant.id, i.quantity, i.variant.price]).sort());
+      const storageKey = "artesa-checkout-attempt";
+      if (!attempt.current) {
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
+          if (saved?.cart === cart && typeof saved.id === "string") attempt.current = saved;
+        } catch { /* Si el almacenamiento está bloqueado, se usa la referencia local. */ }
+      }
+      if (!attempt.current || attempt.current.cart !== cart) {
+        attempt.current = { cart, id: crypto.randomUUID() };
+        try { sessionStorage.setItem(storageKey, JSON.stringify(attempt.current)); } catch { /* Solo memoria. */ }
+      }
       const { data, error } = await supabase.functions.invoke(
         "create-order",
         {
           body: {
+            request_id: attempt.current.id,
             customer: form,
             items: items.map(({ variant, quantity }) => ({
               variant_id: variant.id,
+              expected_price: variant.price,
               quantity,
             })),
           },
@@ -88,13 +104,21 @@ export default function CartPage() {
       );
 
       if (error) {
-        throw new Error(error.message);
+        const result = error.context instanceof Response
+          ? await error.context.json().catch(() => null) : null;
+        if (result?.reason === "stock" || result?.reason === "price") {
+          setStep(1);
+          if (inventoryEnabled) setStock(await availability(items.map(i => i.variant.id)));
+        }
+        throw new Error(result?.error || "No se pudo confirmar el pedido. Comprueba si se registró antes de repetirlo.");
       }
 
       if (!data?.success || !data?.order_number || !data?.tracking_code) {
         throw new Error(data?.error || "No se pudo confirmar el pedido.");
       }
 
+      attempt.current = null;
+      try { sessionStorage.removeItem(storageKey); } catch { /* Solo memoria. */ }
       setOrderNumber(data.order_number);
       setTrackingCode(data.tracking_code);
       clearCart();
@@ -192,6 +216,7 @@ export default function CartPage() {
       ) : (
         <div className="cart-layout">
           <section className="cart-main">
+            {step === 1 && submitError && <p className="checkout-error" role="alert">{submitError}</p>}
             {inventoryEnabled && !stock && !stockError ? <p role="status">Comprobando existencias…</p> : invalidStock && <p className="checkout-error" role="alert">
               {stockError ? "No se pudo consultar la disponibilidad. Recarga para reintentar." : "Revisa la disponibilidad y las cantidades de la cesta."}
               {step !== 1 && <button className="text-link" onClick={() => setStep(1)}>Revisar cesta</button>}
@@ -512,7 +537,7 @@ export default function CartPage() {
               <button
                 className="button button-dark summary-button"
                 disabled={!items.length || invalidStock}
-                onClick={() => setStep(2)}
+                onClick={() => { setSubmitError(""); setStep(2); }}
               >
                 Continuar con la compra <span>→</span>
               </button>

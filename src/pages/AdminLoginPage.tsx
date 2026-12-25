@@ -46,7 +46,9 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="not-found">
+    <main className="bo-login">
+      <section>
+      <img src="/logo-la-artesa-oscuro.webp" alt="La Artesa" />
       <span className="eyebrow">LA ARTESA · ADMINISTRACIÓN</span>
       <h1>Acceso privado</h1>
       <p>Inicia sesión para gestionar la tienda.</p>
@@ -55,7 +57,7 @@ export default function AdminLoginPage() {
         <label className="form-field">
           <span>Correo electrónico</span>
           <input
-            type="email"
+            type="email" autoComplete="username"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
@@ -65,7 +67,7 @@ export default function AdminLoginPage() {
         <label className="form-field">
           <span>Contraseña</span>
           <input
-            type="password"
+            type="password" autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
@@ -82,6 +84,7 @@ export default function AdminLoginPage() {
           {loading ? "Comprobando..." : "Entrar"}
         </button>
       </form>
+      </section>
     </main>
   );
 }

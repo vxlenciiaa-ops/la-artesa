@@ -1,6 +1,8 @@
+import { ORDER_STATUSES, PAYMENT_STATUSES, getStatusLabel } from "../utils/adminStatus";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import AdminLayout from "../components/AdminLayout";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
 type OrderItem = {
@@ -43,22 +45,6 @@ type Order = {
   order_items: OrderItem[];
 };
 
-const ORDER_STATUSES = [
-  { value: "pending", label: "Pendiente" },
-  { value: "confirmed", label: "Confirmado" },
-  { value: "preparing", label: "En preparación" },
-  { value: "shipped", label: "Enviado" },
-  { value: "delivered", label: "Entregado" },
-  { value: "cancelled", label: "Cancelado" },
-];
-
-const PAYMENT_STATUSES = [
-  { value: "pending", label: "Pendiente" },
-  { value: "paid", label: "Pagado" },
-  { value: "failed", label: "Fallido" },
-  { value: "refunded", label: "Reembolsado" },
-];
-
 const ADDRESS_LABELS: Record<string, string> = {
   name: "Nombre",
   full_name: "Nombre completo",
@@ -100,10 +86,6 @@ function formatDate(value: string) {
     dateStyle: "long",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function getStatusLabel(value: string, statuses: typeof ORDER_STATUSES) {
-  return statuses.find((status) => status.value === value)?.label ?? value;
 }
 
 function formatAddress(address: unknown): string[] {
@@ -150,8 +132,17 @@ export default function AdminOrdersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
+  const statusFilter = params.get("estado") || "all";
+  const paymentFilter = params.get("pago") || "all";
+  const target = params.get("pedido");
+  function filter(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value === "all") next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  }
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(target);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -226,6 +217,12 @@ export default function AdminOrdersPage() {
     field: "status" | "payment_status",
     value: string
   ) {
+    const order = orders.find(item => item.id === orderId);
+    if (!order || updatingId || order[field] === value) return;
+    const payment = field === "payment_status";
+    const choices = payment ? PAYMENT_STATUSES : ORDER_STATUSES;
+    const message = `Pedido #${order.order_number} · ¿Cambiar el estado del ${payment ? "pago" : "pedido"} de «${getStatusLabel(order[field], choices)}» a «${getStatusLabel(value, choices)}»?`;
+    if (!window.confirm(message + (payment ? " Esto solo modifica el registro. No cobra ni devuelve dinero." : ""))) return;
     setUpdatingId(orderId);
     setError("");
 
@@ -278,9 +275,10 @@ export default function AdminOrdersPage() {
       const matchesStatus =
         statusFilter === "all" || order.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && (!target || order.id === target) &&
+        (paymentFilter === "all" || order.payment_status === paymentFilter);
     });
-  }, [orders, search, statusFilter]);
+  }, [orders, search, statusFilter, paymentFilter, target]);
 
   // Estadísticas generales de los pedidos.
   const statistics = useMemo(() => {
@@ -314,40 +312,29 @@ export default function AdminOrdersPage() {
   }, [orders]);
 
   return (
-    <main className="admin-panel">
-      <header className="admin-header">
-        <div>
-          <span className="eyebrow">LA ARTESA · ADMINISTRACIÓN</span>
-          <h1>Gestión de pedidos</h1>
-          <p>Consulta y administra los pedidos de tus clientes.</p>
-        </div>
-
-        <Link to="/admin/panel" className="button">
-          Volver al panel
-        </Link>
-      </header>
+    <AdminLayout title="Pedidos">
 
       <section className="admin-card">
         <div className="section-heading">
           <div>
-            <h2>Pedidos</h2>
-            <p>
-              {orders.length} pedido{orders.length !== 1 ? "s" : ""} registrado
-              {orders.length !== 1 ? "s" : ""}
-            </p>
+            <h2>Registro de pedidos</h2>
+            {!loading && !error && <p aria-live="polite">
+              {filteredOrders.length !== orders.length && `${filteredOrders.length} de `}
+              {orders.length} {orders.length === 1 ? "pedido registrado" : "pedidos registrados"}
+            </p>}
           </div>
 
           <button
             type="button"
             className="button button-dark"
             onClick={() => void loadOrders()}
-            disabled={loading}
+            disabled={loading || !!updatingId}
           >
             {loading ? "Cargando..." : "Actualizar"}
           </button>
         </div>
 
-        <div className="orders-stats">
+        {!loading && !error && <div className="orders-stats" aria-label="Todos los pedidos cargados">
           <div className="orders-stat-card">
             <span>Pedidos pendientes</span>
             <strong>{statistics.pending}</strong>
@@ -364,23 +351,23 @@ export default function AdminOrdersPage() {
           </div>
 
           <div className="orders-stat-card">
-            <span>Ventas cobradas</span>
+            <span>Pagos marcados · EUR</span>
             <strong>{formatPrice(statistics.paidSales)}</strong>
-            <small>Pedidos marcados como pagados</small>
+            <small>Importes registrados como pagados</small>
           </div>
-        </div>
+        </div>}
 
         <div className="orders-filters">
           <input
-            type="search"
-            placeholder="Buscar por número, cliente, correo o teléfono..."
+            type="search" aria-label="Buscar pedido"
+            placeholder="N.º, cliente, correo o teléfono"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            aria-label="Filtrar por estado" value={statusFilter}
+            onChange={(event) => filter("estado", event.target.value)}
           >
             <option value="all">Todos los estados</option>
             {ORDER_STATUSES.map((status) => (
@@ -389,13 +376,19 @@ export default function AdminOrdersPage() {
               </option>
             ))}
           </select>
+          <select aria-label="Filtrar por pago" value={paymentFilter} onChange={event => filter("pago", event.target.value)}>
+            <option value="all">Todos los pagos</option>
+            {PAYMENT_STATUSES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+          {(search || target || statusFilter !== "all" || paymentFilter !== "all") &&
+            <button type="button" className="button" onClick={() => { setParams({}, { replace: true }); setSearch(""); }}>Ver todos</button>}
         </div>
 
-        {error && <p className="orders-error">{error}</p>}
+        {error && <p role="alert" className="orders-error">{error}</p>}
 
         {loading ? (
           <p>Cargando pedidos...</p>
-        ) : filteredOrders.length === 0 ? (
+        ) : error && !orders.length ? null : filteredOrders.length === 0 ? (
           <div className="orders-empty">
             <h3>No hay pedidos</h3>
             <p>
@@ -412,7 +405,7 @@ export default function AdminOrdersPage() {
 
               return (
                 <article className="order-card" key={order.id}>
-                  <div className="order-summary">
+                  <div className="bo-order-head">
                     <div className="order-main-info">
                       <h3>Pedido #{order.order_number}</h3>
                       <p>{order.customer_name || "Cliente sin nombre"}</p>
@@ -431,6 +424,7 @@ export default function AdminOrdersPage() {
                     <button
                       type="button"
                       className="button"
+                      aria-expanded={isExpanded}
                       onClick={() =>
                         setExpandedOrderId(isExpanded ? null : order.id)
                       }
@@ -444,7 +438,7 @@ export default function AdminOrdersPage() {
                       Estado del pedido
                       <select
                         value={order.status}
-                        disabled={updatingId === order.id}
+                        disabled={!!updatingId}
                         onChange={(event) =>
                           void updateOrder(
                             order.id,
@@ -465,7 +459,7 @@ export default function AdminOrdersPage() {
                       Estado del pago
                       <select
                         value={order.payment_status}
-                        disabled={updatingId === order.id}
+                        disabled={!!updatingId}
                         onChange={(event) =>
                           void updateOrder(
                             order.id,
@@ -633,6 +627,6 @@ export default function AdminOrdersPage() {
           </div>
         )}
       </section>
-    </main>
+    </AdminLayout>
   );
 }

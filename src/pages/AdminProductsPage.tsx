@@ -1,6 +1,7 @@
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import AdminLayout from "../components/AdminLayout";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { formatPrice } from "../data/products";
 import ProductImagesManager from "../components/ProductImagesManager";
@@ -162,7 +163,18 @@ export default function AdminProductsPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const [showForm, setShowForm] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [showForm, setShowForm] = useState(params.has("nuevo"));
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const visibility = params.get("estado") ?? "";
+  const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  const categoryOf = (product: Product) => categories.find(c => c.id === product.category_id)?.name ?? "Sin categoría";
+  const filtered = products.filter(product =>
+    (!categoryFilter || product.category_id === categoryFilter) &&
+    (!visibility || product.active === (visibility === "activos")) &&
+    normalize([product.name, product.slug, categoryOf(product), ...product.product_variants.map(v => v.name)].join(" ")).includes(normalize(query))
+  );
   const [showCategoryForm, setShowCategoryForm] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -379,7 +391,7 @@ export default function AdminProductsPage() {
   async function handleUpdateCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!editingCategoryId) return;
+    if (!editingCategoryId || !window.confirm(`¿Guardar los cambios en la categoría «${editCategoryName}» y actualizar su URL interna?`)) return;
 
     const cleanName = editCategoryName.trim();
     const slug = createSlug(cleanName);
@@ -422,6 +434,7 @@ export default function AdminProductsPage() {
   }
 
   async function handleToggleCategory(category: Category) {
+    if (!window.confirm(`¿${category.active ? "Desactivar" : "Activar"} «${category.name}» en la tienda?`)) return;
     setError("");
     setSuccess("");
 
@@ -525,6 +538,8 @@ export default function AdminProductsPage() {
   }
 
   function startEditing(product: Product) {
+    if ((editingProductId || showForm) && !window.confirm("¿Salir del formulario actual para editar este producto?")) return;
+    setShowForm(false);
     setEditingProductId(product.id);
     setEditName(product.name);
     setEditCategoryId(product.category_id ?? "");
@@ -599,7 +614,7 @@ export default function AdminProductsPage() {
   async function handleUpdateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!editingProductId) return;
+    if (!editingProductId || !window.confirm(`¿Guardar los cambios en «${editName}», incluidos formatos y precios?`)) return;
 
     setError("");
     setSuccess("");
@@ -728,6 +743,7 @@ export default function AdminProductsPage() {
   }
 
   async function handleToggleProduct(product: Product) {
+    if (!window.confirm(`¿${product.active ? "Desactivar" : "Activar"} «${product.name}» en la tienda?`)) return;
     setError("");
     setSuccess("");
 
@@ -746,27 +762,17 @@ export default function AdminProductsPage() {
   }
 
   return (
-    <main className="admin-panel">
-      <header className="admin-header">
-        <div>
-          <span className="eyebrow">LA ARTESA · ADMINISTRACIÓN</span>
-          <h1>Productos</h1>
-          <p>Gestiona las categorías y los embutidos de tu tienda.</p>
-        </div>
-
-        <Link className="button button-dark" to="/admin/panel">
-          Volver al panel
-        </Link>
-      </header>
+    <AdminLayout title="Productos">
 
       {success && <p role="status">{success}</p>}
       {error && <p role="alert">{error}</p>}
 
-      <section className="admin-card">
+      <details className="admin-card bo-categories">
+        <summary>Gestionar categorías ({categories.length})</summary>
         <div className="section-heading">
           <div>
             <h2>Categorías</h2>
-            <p>{categories.length} categorías registradas</p>
+            {!loading && !error && <p>{categories.length} {categories.length === 1 ? "categoría registrada" : "categorías registradas"}</p>}
           </div>
 
           <button
@@ -807,7 +813,7 @@ export default function AdminProductsPage() {
 
         {loading ? (
           <p>Cargando categorías...</p>
-        ) : categories.length === 0 ? (
+        ) : error && !categories.length ? null : categories.length === 0 ? (
           <p>Todavía no hay categorías. Crea la primera.</p>
         ) : (
           <div className="admin-product-list">
@@ -863,7 +869,7 @@ export default function AdminProductsPage() {
                       <strong>{category.name}</strong>
                       <p>{category.description || "Sin descripción"}</p>
                       <small>URL interna: {category.slug}</small>
-                      <p>{category.active ? "Activa" : "Inactiva"}</p>
+                      <span className="bo-tag" data-active={category.active}>{category.active ? "Activa" : "Inactiva"}</span>
                     </div>
 
                     <div>
@@ -887,18 +893,23 @@ export default function AdminProductsPage() {
             ))}
           </div>
         )}
-      </section>
+      </details>
 
       <section className="admin-card">
         <div className="section-heading">
           <div>
             <h2>Catálogo</h2>
-            <p>{products.length} productos registrados</p>
+            {!loading && !error && <p aria-live="polite">
+              {filtered.length !== products.length && `${filtered.length} de `}
+              {products.length} {products.length === 1 ? "producto registrado" : "productos registrados"}
+            </p>}
           </div>
 
           <button
             className="button button-dark"
             onClick={() => {
+              if (editingProductId && !window.confirm("¿Descartar la edición y crear un producto?")) return;
+              if (params.has("nuevo")) setParams({}, { replace: true });
               setShowForm(!showForm);
               cancelEditing();
             }}
@@ -909,10 +920,10 @@ export default function AdminProductsPage() {
         </div>
 
         {categories.filter((item) => item.active).length === 0 && (
-          <p>Primero debes crear una categoría activa.</p>
+          !loading && !error && <p>Abre «Gestionar categorías» y crea o activa una categoría primero.</p>
         )}
 
-        {showForm && (
+        {showForm && categories.some(item => item.active) && (
           <form onSubmit={handleCreateProduct} className="admin-login-form">
             <h2>Nuevo producto</h2>
 
@@ -1079,13 +1090,26 @@ export default function AdminProductsPage() {
           </form>
         )}
 
+        <div className="orders-filters">
+          <input type="search" aria-label="Buscar producto" placeholder="Producto, categoría o formato" value={query} onChange={e => setQuery(e.target.value)} />
+          <select aria-label="Categoría" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
+            <option value="">Todas las categorías</option>
+            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select aria-label="Visibilidad" value={visibility} onChange={e => setParams(e.target.value ? { estado: e.target.value } : {}, { replace: true })}>
+            <option value="">Todos los productos</option>
+            <option value="activos">Activos</option>
+            <option value="inactivos">Desactivados</option>
+          </select>
+          {(query || categoryFilter || visibility) && <button className="button" onClick={() => { setQuery(""); setCategoryFilter(""); setParams({}, { replace: true }); }}>Ver todos</button>}
+        </div>
         {loading ? (
           <p>Cargando productos...</p>
-        ) : products.length === 0 ? (
+        ) : error && !products.length ? null : products.length === 0 ? (
           <p>Todavía no hay productos registrados.</p>
-        ) : (
+        ) : !filtered.length ? <p>No hay productos con esos filtros.</p> : (
           <div className="admin-product-list">
-            {products.map((product) => (
+            {filtered.map((product) => (
               <article key={product.id} className="admin-product-row">
                 {editingProductId === product.id ? (
                   <form
@@ -1329,7 +1353,7 @@ export default function AdminProductsPage() {
                   </form>
                 ) : (
                   <>
-                    <div>
+                    <div className="bo-product">
                       {product.image_url && (
                         <img
                           src={product.image_url}
@@ -1344,7 +1368,7 @@ export default function AdminProductsPage() {
                       )}
 
                       <strong>{product.name}</strong>
-                      <p>{product.categories?.[0]?.name ?? "Sin categoría"}</p>
+                      <p>{categoryOf(product)}</p>
 
                       {product.product_variants
                         .filter((variant) => variant.active)
@@ -1354,7 +1378,7 @@ export default function AdminProductsPage() {
                           </small>
                         ))}
 
-                      <p>{product.active ? "Publicado" : "Desactivado"}</p>
+                      <span className="bo-tag" data-active={product.active}>{product.active ? "Publicado" : "Desactivado"}</span>
                     </div>
 
                     <div>
@@ -1379,6 +1403,6 @@ export default function AdminProductsPage() {
           </div>
         )}
       </section>
-    </main>
+    </AdminLayout>
   );
 }

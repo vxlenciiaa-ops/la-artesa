@@ -17,7 +17,7 @@ export function AboutPage() {
 
 const faqs = [
   { question: "¿Los productos y precios son reales?", answer: "No. Esta web es una demostración visual y funcional. Los productos, precios, orígenes y disponibilidad son ficticios." },
-  { question: "¿Puedo completar una compra?", answer: "Puedes probar el recorrido de compra con datos de ejemplo. No se crea ningún pedido y no se realiza ningún pago." },
+  { question: "¿Puedo completar una compra?", answer: "Al confirmar se registra un pedido de prueba pendiente de pago. No se realiza ningún cobro ni envío. Usa solo datos ficticios." },
   { question: "¿A qué lugares se realizan envíos?", answer: "La tienda está planteada para ofrecer envíos a toda España. Las condiciones para cada zona tendrían que definirse antes de ponerla en marcha. Esta demostración no prepara ni envía paquetes." },
   { question: "¿Cuánto cuesta el envío?", answer: "En esta demostración, el envío aparece como 5,90 € y es gratuito a partir de 60 €. Son importes ficticios y no representan tarifas reales." },
   { question: "¿Cómo se conservan los embutidos?", answer: "Las indicaciones de conservación variarían según cada producto. En una tienda real, la ficha incluiría recomendaciones verificadas por el productor." },

@@ -1,7 +1,7 @@
 import { usePageMeta } from "../hooks/usePageMeta";
 
-import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import ProductCard from "../components/ProductCard";
 import { useProducts } from "../hooks/useProducts";
@@ -13,6 +13,18 @@ export default function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("buscar") || "");
   const [sort, setSort] = useState("featured");
+
+  const location = useLocation();
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (loading || error || !searchParams.has("buscar")) return;
+    const frame = requestAnimationFrame(() => {
+      searchInput.current?.focus({ preventScroll: true });
+      searchInput.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.key, loading, error, searchParams]);
 
   const selectedCategory = searchParams.get("categoria") || "Todos";
 
@@ -49,6 +61,7 @@ export default function CatalogPage() {
 
   const selectCategory = (category: string) => {
     const next = new URLSearchParams(searchParams);
+    if (next.get("buscar") === "") next.delete("buscar");
 
     if (category === "Todos") {
       next.delete("categoria");
@@ -102,6 +115,7 @@ export default function CatalogPage() {
                   <path d="m16 16 4.5 4.5" />
                 </svg>
                 <input
+                  ref={searchInput}
                   type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}

@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import Brand from "./Brand";
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
+
+  const location = useLocation();
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.key]);
 
   const header = useRef<HTMLElement>(null);
 
@@ -34,7 +39,7 @@ export default function Header() {
   return (
     <>
       <div className="announcement">
-        Selección artesana, de nuestra mesa a la tuya · Envíos a toda España
+        Selección artesana, de nuestra mesa a la tuya
       </div>
 
       <header ref={header} className={`site-header${isCompact ? " is-compact" : ""}`}>
@@ -82,6 +87,7 @@ export default function Header() {
           <div className="header-actions">
             <Link
               className="icon-button search-trigger"
+              onClick={closeMenu}
               aria-label="Buscar productos"
               to="/catalogo?buscar="
             >
@@ -94,6 +100,7 @@ export default function Header() {
             <Link
               className="cart-link"
               data-cart-link=""
+              onClick={closeMenu}
               to="/carrito"
               aria-label={`Carrito, ${itemCount} productos`}
             >

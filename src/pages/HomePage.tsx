@@ -4,16 +4,14 @@ import { useReveal } from "../hooks/useReveal";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import { Link } from "react-router-dom";
-import ProductCard from "../components/ProductCard";
 import { useProducts } from "../hooks/useProducts";
 import { CATEGORIES } from "../data/categories";
 
 export default function HomePage() {
   usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
-  const { products, loading, error } = useProducts();
+  const { products } = useProducts();
 
   const categoryHeading = useReveal<HTMLDivElement>();
-  const featuredHeading = useReveal<HTMLDivElement>();
   const categoriesRef = useReveal<HTMLDivElement>();
   const storyRef = useReveal<HTMLElement>();
   const closingRef = useReveal<HTMLElement>();
@@ -21,7 +19,6 @@ export default function HomePage() {
     category,
     product: products.find(item => item.category === category),
   }));
-  const featured = selection.flatMap(({ product }) => product ? [product] : []);
 
   return (
     <>
@@ -69,7 +66,7 @@ export default function HomePage() {
 
       <section className="trust-strip" aria-label="Ventajas de La Artesa">
         <div><span className="trust-icon" aria-hidden="true">✦</span><strong>Elaboración artesanal</strong><small>Desde nuestra fábrica</small></div>
-        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Cuatro especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
+        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Nuestras especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
         <div><span className="trust-icon" aria-hidden="true">✓</span><strong>Compra como invitado</strong><small>Sin registrarte</small></div>
         <div><span className="trust-icon" aria-hidden="true">⌖</span><strong>Seguimiento de pedido</strong><small>Con tu código privado</small></div>
       </section>
@@ -80,7 +77,7 @@ export default function HomePage() {
             <span className="eyebrow">NUESTRA SELECCIÓN</span>
             <h2>Nuestras especialidades</h2>
           </div>
-          <Link className="text-link" to="/catalogo">
+          <Link className="button button-outline" to="/catalogo">
             Ver todo el catálogo <span>→</span>
           </Link>
         </div>
@@ -115,43 +112,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section featured-section">
-        <div ref={featuredHeading} className="section-heading reveal">
-          <div>
-            <span className="eyebrow">SELECCIÓN DE LA CASA</span>
-            <h2>Productos destacados</h2>
-          </div>
-          <p>Los sabores de La Artesa, directamente a tu mesa.</p>
-        </div>
-
-        {loading ? (
-          <p>Cargando productos...</p>
-        ) : error ? (
-          <p>No hemos podido cargar los productos.</p>
-        ) : featured.length > 0 ? (
-          <>
-            <div className="product-grid">
-              {featured.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-            <div className="center-action">
-              <Link to="/catalogo" className="button button-outline">
-                Ver todos los productos <span>→</span>
-              </Link>
-            </div>
-          </>
-        ) : (
-          <div className="empty-results">
-            <h2>Próximamente en La Artesa</h2>
-            <p>Estamos preparando nuestros productos para que puedas comprarlos desde aquí.</p>
-            <Link to="/catalogo" className="text-link">
-              Visitar la tienda →
-            </Link>
-          </div>
-        )}
-      </section>
-
       <section ref={storyRef} className="story-banner reveal" id="origen">
         {/* Fotografía ilustrativa de la portada. */}
         <div className="story-image">
@@ -175,7 +135,7 @@ export default function HomePage() {
       <section ref={closingRef} className="closing-note reveal">
         <span className="closing-mark">❧</span>
         <p>Una buena mesa no necesita mucho.<br /><em>Solo algo que merezca la pena compartir.</em></p>
-        <Link to="/catalogo" className="text-link">
+        <Link to="/catalogo" className="button button-primary">
           Encuentra tu favorito <span>→</span>
         </Link>
       </section>

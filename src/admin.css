@@ -148,3 +148,13 @@
   .admin-product-row .button { flex: 1; }
   .bo-order-head .order-total { text-align: left; }
 }
+
+/* Bloque 05 · Inventario por formato */
+.backoffice .bo-inventory {
+  margin: 14px 0; border: 1px solid var(--edge); border-radius: 12px;
+  padding: 14px; display: grid; gap: 10px; background: white; grid-column: 1/-1;
+}
+.bo-inventory legend { font-weight: 700; }
+.bo-inventory summary { cursor: pointer; min-height: 36px; }
+.bo-inventory strong,.bo-alerts { color: var(--accent); }
+.bo-alerts { padding: 14px; margin-block: 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fffaf1; }

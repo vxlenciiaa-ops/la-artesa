@@ -1,5 +1,6 @@
+import { availability, inventoryEnabled, limitOf, type Availability } from "../lib/inventory";
 import { usePageMeta } from "../hooks/usePageMeta";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import { formatPrice } from "../data/products";
@@ -36,6 +37,22 @@ export default function CartPage() {
     notes: "",
   });
 
+  const [stock, setStock] = useState<Map<string, Availability>>();
+  const [stockError, setStockError] = useState(false);
+  useEffect(() => {
+    if (!inventoryEnabled || !items.length) return;
+    let current = true;
+    function refresh() {
+      availability(items.map(i => i.variant.id)).then(result => {
+        if (current) { setStock(result); setStockError(false); }
+      }).catch(() => { if (current) setStockError(true); });
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => { current = false; window.removeEventListener("focus", refresh); };
+  }, [items]);
+  const invalidStock = stockError || items.some(i => i.quantity > limitOf(stock?.get(i.variant.id)));
+
   const shipping = subtotal === 0 || subtotal >= 60 ? 0 : SHIPPING;
   const total = subtotal + shipping;
 
@@ -49,6 +66,14 @@ export default function CartPage() {
     setSubmitError("");
 
     try {
+      if (inventoryEnabled) {
+        const fresh = await availability(items.map(i => i.variant.id));
+        setStock(fresh);
+        if (items.some(i => i.quantity > limitOf(fresh.get(i.variant.id)))) {
+          setStep(1);
+          return;
+        }
+      }
       const { data, error } = await supabase.functions.invoke(
         "create-order",
         {
@@ -167,6 +192,10 @@ export default function CartPage() {
       ) : (
         <div className="cart-layout">
           <section className="cart-main">
+            {inventoryEnabled && !stock && !stockError ? <p role="status">Comprobando existencias…</p> : invalidStock && <p className="checkout-error" role="alert">
+              {stockError ? "No se pudo consultar la disponibilidad. Recarga para reintentar." : "Revisa la disponibilidad y las cantidades de la cesta."}
+              {step !== 1 && <button className="text-link" onClick={() => setStep(1)}>Revisar cesta</button>}
+            </p>}
             {step === 1 && (
               <div className="cart-items">
                 {items.map(({ product, variant, quantity }) => (
@@ -193,6 +222,7 @@ export default function CartPage() {
                         {product.name}
                       </Link>
                       <small>{variant.name}</small>
+                      {stock && !stockError && quantity > limitOf(stock.get(variant.id)) && <small className="cart-stock">Disponibles · {limitOf(stock?.get(variant.id))}</small>}
                       <button
                         className="remove-item"
                         onClick={() => removeItem(variant.id)}
@@ -216,6 +246,7 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(variant.id, quantity + 1)
                           }
+                          disabled={quantity >= limitOf(stock?.get(variant.id))}
                           aria-label={`Añadir ${product.name}`}
                         >
                           +
@@ -416,7 +447,7 @@ export default function CartPage() {
                 <button
                   className="button button-dark checkout-continue"
                   onClick={handleSubmitOrder}
-                  disabled={submitting}
+                  disabled={submitting || invalidStock}
                 >
                   {submitting ? "Registrando pedido..." : "Confirmar pedido"}
                   {!submitting && <span> →</span>}
@@ -480,7 +511,7 @@ export default function CartPage() {
             {step === 1 && (
               <button
                 className="button button-dark summary-button"
-                disabled={!items.length}
+                disabled={!items.length || invalidStock}
                 onClick={() => setStep(2)}
               >
                 Continuar con la compra <span>→</span>

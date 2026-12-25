@@ -1,3 +1,4 @@
+import { availability } from "./inventory";
 import { supabase } from "./supabase";
 import type { Product } from "../types/product";
 
@@ -36,6 +37,7 @@ export async function getProducts(): Promise<Product[]> {
     throw error;
   }
 
+  const stocks = await availability((data ?? []).flatMap(p => p.product_variants.map(v => v.id)));
   return (data ?? []).map((product: any) => ({
     id: product.id,
     name: product.name,
@@ -48,6 +50,6 @@ export async function getProducts(): Promise<Product[]> {
     category: product.categories?.name ?? "Otros",
     variants: (product.product_variants ?? []).filter(
       (variant: any) => variant.active
-    ),
+    ).map((v: Product["variants"][number]) => ({ ...v, stock: stocks.get(v.id) })),
   }));
 }

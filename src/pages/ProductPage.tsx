@@ -1,3 +1,4 @@
+import { limitOf, inventoryLabel } from "../lib/inventory";
 import { createPortal } from "react-dom";
 import FavoriteButton from "../components/FavoriteButton";
 import PiecePrice from "../components/PiecePrice";
@@ -67,7 +68,7 @@ const NUTRITION_ROWS: {
 export default function ProductPage() {
   const { slug } = useParams();
   const { products, loading, error } = useProducts();
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
 
   const product = products.find((item) => item.slug === slug);
   usePageMeta({
@@ -225,10 +226,15 @@ export default function ProductPage() {
     (row) => nutrition[row.key] !== null && nutrition[row.key] !== undefined
   );
 
+  const limit = limitOf(variant?.stock);
+  const remaining = limit - (items.find(line => line.variant.id === variant?.id)?.quantity ?? 0);
+  const unavailable = !limit ? inventoryLabel(variant?.stock) : "Límite en la cesta";
+  const blocked = !variant || remaining < quantity;
   const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!variant) return;
+    if (!variant || blocked) return;
 
     addItem(product, variant, quantity);
+    setQuantity(1);
     flyToCart(event.currentTarget);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1800);
@@ -319,6 +325,7 @@ export default function ProductPage() {
                       onChange={() => {
                         const next = new URLSearchParams(params);
                         next.set("formato", item.id);
+                        setQuantity(1);
                         setParams(next, { replace: true, preventScrollReset: true });
                         setAdded(false);
                       }}
@@ -337,8 +344,8 @@ export default function ProductPage() {
                     <small>{quantity} × {variant.name}</small>
                   </div>
                   <button type="button" className={`button add-to-cart${added ? " added" : ""}`}
-                    onClick={handleAdd} aria-live="polite">
-                    {added ? "Añadido ✓" : `Añadir · ${formatPrice(variant.price * quantity)}`}
+                    disabled={blocked} onClick={handleAdd} aria-live="polite">
+                    {added ? "Añadido ✓" : blocked ? unavailable : `Añadir · ${formatPrice(variant.price * quantity)}`}
                   </button>
                 </div>, document.body
               )}
@@ -353,6 +360,7 @@ export default function ProductPage() {
                   </button>
                   <span>{quantity}</span>
                   <button
+                    disabled={quantity >= remaining}
                     onClick={() => setQuantity(quantity + 1)}
                     aria-label="Añadir una unidad"
                   >
@@ -364,11 +372,11 @@ export default function ProductPage() {
                   className={`button add-to-cart${added ? " added" : ""}`}
                   aria-live="polite"
                   onClick={handleAdd}
-                  disabled={!variant}
+                  disabled={blocked}
                 >
                   {added
                     ? "Añadido a la cesta ✓"
-                    : `Añadir a la cesta · ${formatPrice(
+                    : blocked ? unavailable : `Añadir a la cesta · ${formatPrice(
                         (variant?.price ?? 0) * quantity
                       )}`}
                 </button>

@@ -8,6 +8,7 @@ export type ProductVariant = {
   id: string;
   product_id: string;
   name: string;
+  stock?: import("../lib/inventory").Availability;
   sku: string | null;
   price: number;
   approx_weight_grams: number | null;

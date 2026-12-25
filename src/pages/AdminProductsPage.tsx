@@ -1,3 +1,5 @@
+import InventoryFields, { emptyStock, stockPayload, type StockInput } from "../components/InventoryFields";
+import { inventoryEnabled, statusOf, type Inventory } from "../lib/inventory";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useState, type FormEvent } from "react";
 import AdminLayout from "../components/AdminLayout";
@@ -151,11 +153,24 @@ type EditableVariant = {
   name: string;
   price: string;
   weight: string;
+  stock: StockInput;
   active: boolean;
 };
 
 export default function AdminProductsPage() {
   usePageMeta({ title: "Gestión de productos | La Artesa", description: "Área privada para gestionar los productos de La Artesa.", permanentNoindex: true });
+  const [stock, setStock] = useState(emptyStock);
+  const [inventory, setInventory] = useState(new Map<string, Inventory>());
+  const [duplicate, setDuplicate] = useState(false);
+  const [alertsOnly, setAlertsOnly] = useState(false);
+  function stockState(id: string) {
+    const current = inventory.get(id);
+    return statusOf(current && { soon: current.soon, available: current.physical - current.reserved });
+  }
+  function needsAttention(product: Product) {
+    return product.active && product.product_variants.some(v => v.active &&
+      !["Próximamente", "Disponible"].includes(stockState(v.id)));
+  }
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -171,6 +186,7 @@ export default function AdminProductsPage() {
   const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
   const categoryOf = (product: Product) => categories.find(c => c.id === product.category_id)?.name ?? "Sin categoría";
   const filtered = products.filter(product =>
+    (!alertsOnly || needsAttention(product)) &&
     (!categoryFilter || product.category_id === categoryFilter) &&
     (!visibility || product.active === (visibility === "activos")) &&
     normalize([product.name, product.slug, categoryOf(product), ...product.product_variants.map(v => v.name)].join(" ")).includes(normalize(query))
@@ -216,7 +232,7 @@ export default function AdminProductsPage() {
     setLoading(true);
     setError("");
 
-    const [productsResult, categoriesResult] = await Promise.all([
+    const [productsResult, categoriesResult, stockResult] = await Promise.all([
       supabase
         .from("products")
         .select(`
@@ -249,15 +265,21 @@ export default function AdminProductsPage() {
         .from("categories")
         .select("id, name, slug, description, active")
         .order("sort_order", { ascending: true }),
+      inventoryEnabled ? supabase.rpc("artesa_inventory") : null,
     ]);
 
-    if (productsResult.error || categoriesResult.error) {
+    if (stockResult?.error) {
+      setError("No se pudo leer el inventario. Revisa la conexión y los permisos antes de editar.");
+      setProducts([]);
+      setCategories([]);
+    } else if (productsResult.error || categoriesResult.error) {
       setError(
         productsResult.error?.message ??
           categoriesResult.error?.message ??
           "No se pudieron cargar los datos."
       );
     } else {
+      setInventory(new Map(((stockResult?.data ?? []) as Inventory[]).map(row => [row.variant_id, row])));
       setProducts((productsResult.data ?? []) as Product[]);
       setCategories(categoriesResult.data ?? []);
     }
@@ -452,6 +474,37 @@ export default function AdminProductsPage() {
     await loadData();
   }
 
+  function validateProduct(title: string, values: NutritionForm, formats: EditableVariant[]) {
+    if (!createSlug(title)) throw new Error("Introduce un nombre de producto válido.");
+    if (!formats.length || new Set(formats.map(f => normalize(f.name))).size !== formats.length)
+      throw new Error("Añade al menos un formato y evita nombres repetidos.");
+    for (const f of formats) {
+      if (!f.name.trim() || !(Number(f.price) > 0) || (f.weight && (!Number.isInteger(+f.weight) || +f.weight <= 0)))
+        throw new Error("Comprueba los nombres, precios y pesos de los formatos.");
+      if (inventoryEnabled && (!f.stock.units || !Number.isInteger(+f.stock.units) || +f.stock.units < 0))
+        throw new Error("Introduce unidades enteras para cada formato.");
+    }
+    for (const [key, value] of Object.entries(values)) {
+      if (value && (!Number.isFinite(+value) || +value < 0 || (!key.startsWith("energy") && +value > 100)))
+        throw new Error("Revisa los valores nutricionales por 100 g.");
+    }
+    if ((values.fat && +values.saturated_fat > +values.fat) ||
+        (values.carbohydrates && +values.sugars > +values.carbohydrates))
+      throw new Error("Revisa las grasas saturadas y los azúcares respecto a sus totales.");
+  }
+
+  async function saveInventory(key: string | null, info: object, formats: EditableVariant[]) {
+    const { error } = await supabase.rpc("artesa_save_product", {
+      product_key: key, info,
+      formats: formats.map(v => ({
+        id: v.id, name: v.name.trim(), price: +v.price,
+        approx_weight_grams: v.weight ? +v.weight : null, active: v.active,
+        ...stockPayload(v.stock, v.id ? inventory.get(v.id) : undefined),
+      })),
+    });
+    if (error) throw new Error(error.code === "23505" ? "Ya existe esa referencia. Elige otro nombre." : error.message);
+  }
+
   async function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -459,6 +512,8 @@ export default function AdminProductsPage() {
     setSaving(true);
 
     try {
+      const first = { id: null, name: variantName, price, weight, active: true, stock };
+      validateProduct(name, nutrition, [first]);
       let imageUrl: string | null = null;
       let videoUrl: string | null = null;
 
@@ -470,9 +525,7 @@ export default function AdminProductsPage() {
         videoUrl = await uploadVideo(videoFile);
       }
 
-      const { data: product, error: productError } = await supabase
-        .from("products")
-        .insert({
+      const info = {
           name: name.trim(),
           slug: createSlug(name),
           category_id: categoryId,
@@ -486,31 +539,37 @@ export default function AdminProductsPage() {
           image_url: imageUrl,
           video_url: videoUrl,
           active: true,
-        })
-        .select("id")
-        .single();
+        };
+      if (inventoryEnabled) {
+        await saveInventory(null, info, [first]);
+      } else {
+        const { data: product, error: productError } = await supabase.from("products").insert(info)
+          .select("id")
+          .single();
 
-      if (productError || !product) {
-        throw new Error(
-          productError?.message ?? "No se pudo crear el producto."
-        );
+        if (productError || !product) {
+          throw new Error(
+            productError?.message ?? "No se pudo crear el producto."
+          );
+        }
+
+        const { error: variantError } = await supabase
+          .from("product_variants")
+          .insert({
+            product_id: product.id,
+            name: variantName.trim(),
+            price: Number(price),
+            approx_weight_grams: weight ? Number(weight) : null,
+            active: true,
+          });
+
+        if (variantError) {
+          await supabase.from("products").delete().eq("id", product.id);
+          throw new Error("No se pudo crear el formato: " + variantError.message);
+        }
+
       }
-
-      const { error: variantError } = await supabase
-        .from("product_variants")
-        .insert({
-          product_id: product.id,
-          name: variantName.trim(),
-          price: Number(price),
-          approx_weight_grams: weight ? Number(weight) : null,
-          active: true,
-        });
-
-      if (variantError) {
-        await supabase.from("products").delete().eq("id", product.id);
-        throw new Error("No se pudo crear el formato: " + variantError.message);
-      }
-
+      setStock(emptyStock);
       setSuccess("Producto creado correctamente.");
       setName("");
       setCategoryId("");
@@ -537,11 +596,12 @@ export default function AdminProductsPage() {
     }
   }
 
-  function startEditing(product: Product) {
+  function startEditing(product: Product, copy = false) {
     if ((editingProductId || showForm) && !window.confirm("¿Salir del formulario actual para editar este producto?")) return;
     setShowForm(false);
     setEditingProductId(product.id);
-    setEditName(product.name);
+    setDuplicate(copy);
+    setEditName(copy ? "" : product.name);
     setEditCategoryId(product.category_id ?? "");
     setEditDescription(product.description ?? "");
     setEditIngredients(product.ingredients ?? "");
@@ -555,7 +615,11 @@ export default function AdminProductsPage() {
 
     setEditVariants(
       product.product_variants.map((variant) => ({
-        id: variant.id,
+        id: copy ? null : variant.id,
+        stock: copy ? { ...emptyStock, units: "0" } : {
+          units: inventory.get(variant.id)?.physical.toString() ?? "",
+          soon: inventory.get(variant.id)?.soon ?? false, reason: "",
+        },
         name: variant.name,
         price: String(variant.price),
         weight: variant.approx_weight_grams?.toString() ?? "",
@@ -569,6 +633,7 @@ export default function AdminProductsPage() {
 
   function cancelEditing() {
     setEditingProductId(null);
+    setDuplicate(false);
     setEditImageFile(null);
     setEditVideoFile(null);
     setEditIngredients("");
@@ -583,7 +648,7 @@ export default function AdminProductsPage() {
   function updateVariant(
     index: number,
     field: keyof EditableVariant,
-    value: string | boolean
+    value: string | boolean | StockInput
   ) {
     setEditVariants((current) =>
       current.map((variant, i) =>
@@ -600,6 +665,7 @@ export default function AdminProductsPage() {
         name: "",
         price: "",
         weight: "",
+        stock: emptyStock,
         active: true,
       },
     ]);
@@ -621,6 +687,7 @@ export default function AdminProductsPage() {
     setSaving(true);
 
     try {
+      validateProduct(editName, editNutrition, editVariants);
       let imageUrl: string | undefined;
       let videoUrl: string | undefined;
 
@@ -666,71 +733,75 @@ export default function AdminProductsPage() {
         updateData.video_url = videoUrl;
       }
 
-      const { error: productError } = await supabase
-        .from("products")
-        .update(updateData)
-        .eq("id", editingProductId);
+      if (inventoryEnabled) {
+        await saveInventory(duplicate ? null : editingProductId, duplicate ? { ...updateData, active: false } : updateData, editVariants);
+      } else {
+        const { error: productError } = await supabase
+          .from("products")
+          .update(updateData)
+          .eq("id", editingProductId);
 
-      if (productError) {
-        throw new Error(
-          "No se pudo actualizar el producto: " + productError.message
-        );
-      }
-
-      for (const variant of editVariants) {
-        if (!variant.name.trim()) {
-          throw new Error("Todos los formatos deben tener un nombre.");
+        if (productError) {
+          throw new Error(
+            "No se pudo actualizar el producto: " + productError.message
+          );
         }
 
-        const numericPrice = Number(variant.price);
-        const numericWeight = variant.weight ? Number(variant.weight) : null;
-
-        if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-          throw new Error("Comprueba que todos los precios sean mayores que cero.");
-        }
-
-        if (
-          numericWeight !== null &&
-          (!Number.isFinite(numericWeight) || numericWeight <= 0)
-        ) {
-          throw new Error("Los pesos deben ser mayores que cero.");
-        }
-
-        const variantData = {
-          name: variant.name.trim(),
-          price: numericPrice,
-          approx_weight_grams: numericWeight,
-          active: variant.active,
-        };
-
-        if (variant.id) {
-          const { error: variantError } = await supabase
-            .from("product_variants")
-            .update(variantData)
-            .eq("id", variant.id);
-
-          if (variantError) {
-            throw new Error(
-              "Error al actualizar un formato: " + variantError.message
-            );
+        for (const variant of editVariants) {
+          if (!variant.name.trim()) {
+            throw new Error("Todos los formatos deben tener un nombre.");
           }
-        } else {
-          const { error: variantError } = await supabase
-            .from("product_variants")
-            .insert({
-              ...variantData,
-              product_id: editingProductId,
-            });
 
-          if (variantError) {
-            throw new Error(
-              "Error al añadir un formato: " + variantError.message
-            );
+          const numericPrice = Number(variant.price);
+          const numericWeight = variant.weight ? Number(variant.weight) : null;
+
+          if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+            throw new Error("Comprueba que todos los precios sean mayores que cero.");
+          }
+
+          if (
+            numericWeight !== null &&
+            (!Number.isFinite(numericWeight) || numericWeight <= 0)
+          ) {
+            throw new Error("Los pesos deben ser mayores que cero.");
+          }
+
+          const variantData = {
+            name: variant.name.trim(),
+            price: numericPrice,
+            approx_weight_grams: numericWeight,
+            active: variant.active,
+          };
+
+          if (variant.id) {
+            const { error: variantError } = await supabase
+              .from("product_variants")
+              .update(variantData)
+              .eq("id", variant.id);
+
+            if (variantError) {
+              throw new Error(
+                "Error al actualizar un formato: " + variantError.message
+              );
+            }
+          } else {
+            const { error: variantError } = await supabase
+              .from("product_variants")
+              .insert({
+                ...variantData,
+                product_id: editingProductId,
+              });
+
+            if (variantError) {
+              throw new Error(
+                "Error al añadir un formato: " + variantError.message
+              );
+            }
           }
         }
-      }
 
-      setSuccess("Producto actualizado correctamente.");
+      }
+      setSuccess(duplicate ? "Copia desactivada. Revisa sus datos antes de activarla." : "Producto actualizado correctamente.");
       cancelEditing();
       await loadData();
     } catch (err) {
@@ -1048,6 +1119,7 @@ export default function AdminProductsPage() {
             </label>
 
             <h3>Primer formato y precio</h3>
+            {inventoryEnabled && <InventoryFields value={stock} onChange={setStock} />}
 
             <label className="form-field">
               <span>Nombre del formato</span>
@@ -1059,7 +1131,7 @@ export default function AdminProductsPage() {
             </label>
 
             <label className="form-field">
-              <span>Precio (€)</span>
+              <span>Precio por pieza (€)</span>
               <input
                 type="number"
                 min="0.01"
@@ -1090,6 +1162,10 @@ export default function AdminProductsPage() {
           </form>
         )}
 
+        {inventoryEnabled && !loading && <div className="bo-alerts">
+          <label><input type="checkbox" checked={alertsOnly} onChange={e => setAlertsOnly(e.target.checked)} /> Solo alertas de inventario ({products.filter(needsAttention).length})</label>
+          <small>Referencias activas sin recuento o con 10 unidades disponibles o menos en algún formato.</small>
+        </div>}
         <div className="orders-filters">
           <input type="search" aria-label="Buscar producto" placeholder="Producto, categoría o formato" value={query} onChange={e => setQuery(e.target.value)} />
           <select aria-label="Categoría" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>
@@ -1116,7 +1192,8 @@ export default function AdminProductsPage() {
                     onSubmit={handleUpdateProduct}
                     className="admin-login-form"
                   >
-                    <h3>Editar producto</h3>
+                    <h3>{duplicate ? "Duplicar como referencia desactivada" : "Editar producto"}</h3>
+                    {duplicate && <p>Asigna otro nombre. Revisa los datos alimentarios y precios. Las fotos y los vídeos no se copian.</p>}
 
                     <label className="form-field">
                       <span>Nombre</span>
@@ -1224,7 +1301,7 @@ export default function AdminProductsPage() {
                         }
                       />
                       <small>
-                        Si no seleccionas otra, se conserva la fotografía actual.
+                        {duplicate ? "Añade una foto propia si ya la tienes." : "Si no seleccionas otra, se conserva la fotografía actual."}
                       </small>
                       {editImageFile && (
                         <small>Nueva imagen: {editImageFile.name}</small>
@@ -1233,7 +1310,7 @@ export default function AdminProductsPage() {
 
                     <label className="form-field">
                       <span>Vídeo del producto (opcional)</span>
-                      {product.video_url && (
+                      {!duplicate && product.video_url && (
                         <video
                           src={product.video_url}
                           controls
@@ -1249,14 +1326,14 @@ export default function AdminProductsPage() {
                         }
                       />
                       <small>
-                        MP4, máximo 50 MB. Si no seleccionas otro vídeo, se conserva el actual.
+                        MP4, máximo 50 MB.
                       </small>
                       {editVideoFile && (
                         <small>Nuevo vídeo: {editVideoFile.name}</small>
                       )}
                     </label>
 
-                    <ProductImagesManager productId={product.id} />
+                    {!duplicate && <ProductImagesManager productId={product.id} />}
 
                     <h3>Formatos y precios</h3>
 
@@ -1277,7 +1354,7 @@ export default function AdminProductsPage() {
                         </label>
 
                         <label className="form-field">
-                          <span>Precio (€)</span>
+                          <span>Precio por pieza (€)</span>
                           <input
                             type="number"
                             min="0.01"
@@ -1313,6 +1390,9 @@ export default function AdminProductsPage() {
                           Formato activo
                         </label>
 
+                        {inventoryEnabled && <InventoryFields value={variant.stock}
+                          original={variant.id ? inventory.get(variant.id) : undefined}
+                          onChange={value => updateVariant(index, "stock", value)} />}
                         {!variant.id && (
                           <button
                             type="button"
@@ -1339,7 +1419,7 @@ export default function AdminProductsPage() {
                         type="submit"
                         disabled={saving}
                       >
-                        {saving ? "Guardando..." : "Guardar cambios"}
+                        {saving ? "Guardando..." : duplicate ? "Guardar copia desactivada" : "Guardar cambios"}
                       </button>
 
                       <button
@@ -1375,6 +1455,8 @@ export default function AdminProductsPage() {
                         .map((variant) => (
                           <small key={variant.id}>
                             {variant.name} · {formatPrice(variant.price)}
+                            {inventoryEnabled && ` · ${stockState(variant.id)}`}
+                            {inventoryEnabled && inventory.has(variant.id) && ` · ${inventory.get(variant.id)?.physical} físicas · ${inventory.get(variant.id)?.reserved} reservadas`}
                           </small>
                         ))}
 
@@ -1388,6 +1470,7 @@ export default function AdminProductsPage() {
                       >
                         Editar
                       </button>
+                      {inventoryEnabled && <button className="button" onClick={() => startEditing(product, true)}>Duplicar</button>}
 
                       <button
                         className="button"

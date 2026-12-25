@@ -247,7 +247,8 @@ export default function AdminOrdersPage() {
 
     if (updateError) {
       console.error("Error actualizando pedido:", updateError);
-      setError("No se pudo actualizar el pedido. Comprueba los permisos.");
+      setError(updateError.message.startsWith("Reserva sin unidades") || updateError.message.startsWith("Pasa primero")
+        ? updateError.message : "No se pudo actualizar el pedido. Comprueba los permisos.");
       setUpdatingId(null);
       return;
     }

@@ -4176,3 +4176,10 @@ body:has(.pantry-search[open]) { overflow: hidden; }
 }
 :is(.pantry-search, .catalog-page) .button-primary { background: var(--rojo-logo); color: white; }
 :is(.pantry-search, .catalog-page, .mobile-purchase) .button:hover { background: var(--red); color: white; }
+
+/* La Artesa · Disponibilidad por formato */
+.stock-note { display: block; font-size: 14px; font-weight: 700; color: var(--verde-pino); margin-block: 6px; }
+.stock-note[data-low=true], .cart-stock { color: #8f1018; }
+:is(.product-card,.product-detail,.mobile-purchase,.quantity-control) button:disabled {
+  cursor: not-allowed; opacity: .65; transform: none;
+}

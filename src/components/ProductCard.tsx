@@ -1,3 +1,4 @@
+import { limitOf, inventoryLabel } from "../lib/inventory";
 import { cardTilt } from "../utils/cardTilt";
 import type { MouseEvent } from "react";
 import { flyToCart } from "../utils/flyToCart";
@@ -10,7 +11,7 @@ import PiecePrice from "./PiecePrice";
 import { useCart } from "../context/CartContext";
 
 export default function ProductCard({ product }: { product: Product }) {
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const [added, setAdded] = useState(false);
 
   const cardRef = useReveal<HTMLElement>();
@@ -18,8 +19,12 @@ export default function ProductCard({ product }: { product: Product }) {
   const variant = product.variants.find(item => item.id === selected) ?? product.variants[0];
   const detail = `/producto/${product.slug}` + (selected ? "?formato=" + encodeURIComponent(selected) : "");
 
+  const limit = limitOf(variant?.stock);
+  const remaining = limit - (items.find(line => line.variant.id === variant?.id)?.quantity ?? 0);
+  const unavailable = !limit ? inventoryLabel(variant?.stock) : "Límite en la cesta";
+  const blocked = !variant || remaining < 1;
   const handleAdd = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!variant) return;
+    if (!variant || blocked) return;
 
     addItem(product, variant);
     flyToCart(event.currentTarget);
@@ -76,10 +81,10 @@ export default function ProductCard({ product }: { product: Product }) {
           <button
             className={`add-button ${added ? "added" : ""}`}
             onClick={handleAdd}
-            disabled={!variant}
+            disabled={blocked}
             aria-live="polite"
           >
-            {!variant ? "Próximamente" : added ? "Añadido ✓" : "Añadir al carrito"}
+            {!variant ? "Próximamente" : added ? "Añadido ✓" : blocked ? unavailable : "Añadir al carrito"}
             <span className="sr-only"> · {product.name}</span>
           </button>
         </div>

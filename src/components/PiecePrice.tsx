@@ -1,3 +1,4 @@
+import { inventoryEnabled, inventoryLabel } from "../lib/inventory";
 import { formatPrice } from "../data/products";
 import type { ProductVariant } from "../types/product";
 
@@ -12,6 +13,7 @@ export default function PiecePrice({ variant }: { variant: ProductVariant }) {
           {grams.toLocaleString("es-ES")} g aprox. · {formatPrice(variant.price * 1000 / grams)} / kg aprox.
         </small>
       )}
+      {inventoryEnabled && <span className="stock-note" data-low={(variant.stock?.available ?? 0) <= 10}>{inventoryLabel(variant.stock)}</span>}
     </div>
   );
 }

@@ -98,3 +98,13 @@ except pg.errors.RaiseException: pass
 else: raise AssertionError("El segundo artículo supera las existencias")
 assert available()==10
 print("OK · reversión conjunta de líneas cuando falta stock dentro de una transacción")
+for qty in ('0.500', '1.500', '2.001', 'NaN'):
+ try:
+  db.execute('insert into order_items(order_id,variant_id,quantity) values(%s,%s,%s)',(oid,vid,qty))
+ except pg.errors.RaiseException as ex:
+  assert 'entero de piezas' in str(ex)
+ else: raise AssertionError(qty)
+assert available()==10
+db.execute("insert into order_items(order_id,variant_id,quantity) values(%s,%s,2.000)",(oid,vid))
+assert available()==8 and physical()==10
+print("OK · numeric(10,3) admite 2.000 piezas y rechaza fracciones y NaN sin reservarlas")

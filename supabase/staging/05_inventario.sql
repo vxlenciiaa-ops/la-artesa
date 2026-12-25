@@ -128,7 +128,9 @@ create function artesa_stock.hold_line() returns trigger language plpgsql securi
 declare u artesa_stock.units;
 begin
   perform 1 from public.orders where id=new.order_id and status='pending' and payment_status='pending' for update;
-  if not found or new.quantity is null or new.quantity<1 then raise exception 'Pedido o cantidad no válidos.'; end if;
+  if not found then raise exception 'Pedido no válido para reserva.'; end if;
+  if new.quantity is null or new.quantity<1 or new.quantity<>trunc(new.quantity) or new.quantity='NaN'::numeric
+    then raise exception 'La cantidad debe ser un número entero de piezas.'; end if;
   select a.* into u from artesa_stock.units a join public.product_variants v on v.id=a.variant_id
     join public.products p on p.id=v.product_id join public.categories c on c.id=p.category_id
     where a.variant_id=new.variant_id and v.active and p.active and c.active for update of a;

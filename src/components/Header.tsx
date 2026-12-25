@@ -13,6 +13,31 @@ export default function Header() {
   }, [location.key]);
 
   const header = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const updateHeader = () => {
@@ -47,6 +72,8 @@ export default function Header() {
           <button
             className="icon-button mobile-menu-button"
             aria-label={menuOpen ? "Cerrar menú" : "Abrir menú"}
+            ref={menuButton}
+            aria-controls="primary-navigation"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
           >
@@ -60,6 +87,7 @@ export default function Header() {
           <Brand />
 
           <nav
+            id="primary-navigation"
             className={`main-nav ${menuOpen ? "is-open" : ""}`}
             aria-label="Navegación principal"
           >

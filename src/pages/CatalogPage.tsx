@@ -1,7 +1,7 @@
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 import ProductCard from "../components/ProductCard";
 import { useProducts } from "../hooks/useProducts";
@@ -144,7 +144,13 @@ export default function CatalogPage() {
             </span>
           </div>
 
-          {products.length === 0 ? (
+          {!filteredProducts.length && !search.trim() && CATEGORIES.some(name => name === selectedCategory) ? (
+            <div className="empty-results">
+              <h2>{selectedCategory} · Próximamente</h2>
+              <p>Estamos preparando esta especialidad.</p>
+              <Link className="button button-outline" to="/catalogo">Ver todo el catálogo</Link>
+            </div>
+          ) : products.length === 0 ? (
             <div className="empty-results">
               <span>♧</span>
               <h2>Próximamente en La Artesa</h2>

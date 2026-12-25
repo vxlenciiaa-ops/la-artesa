@@ -3262,33 +3262,45 @@ footer,
 @media (max-width: 760px) {
   /* El margen anterior de -18px desbordaba el contenedor móvil de 16px. */
   .category-filters { margin-inline: -16px; padding-inline: 16px; }
-  .announcement { font-size: 10px; }
+  .announcement { font-size: 12px; letter-spacing: .025em; }
   .header-inner { height: 72px; }
   .site-header.is-compact .header-inner { height: 64px; }
-  .hero { display: block; min-height: auto; height: auto; }
-  .hero-photo {
-    width: 100%;
-    object-position: 64% center;
-    mask-image: none;
-  }
-  .hero-overlay {
-    background: linear-gradient(90deg, rgba(13,11,9,.82), rgba(13,11,9,.72)),
-      radial-gradient(ellipse at top, rgba(143,16,24,.2), transparent 65%);
-  }
-  .hero-content { width: auto; margin: 0; padding: 44px 18px 36px; }
-  .hero-content .light-eyebrow { font-size: 10px; letter-spacing: .12em; }
-  .hero-content h1 { font-size: clamp(2.6rem, 10.5vw, 3.65rem); margin: 15px 0 18px; }
-  .hero-content p { max-width: 480px; font-size: 15px; margin-bottom: 24px; }
-  .hero-actions { gap: 10px; }
-  .hero-actions .button { flex: 1 1 165px; gap: 8px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
-  .hero-points {
-    display: grid;
-    grid-template-columns: repeat(3,minmax(0,1fr));
+
+  /* Bloque 02 · La foto ocupa su propia fila, sin texto encima. */
+  .hero {
+    display: flex;
+    flex-direction: column;
     align-items: stretch;
-    font-size: 11px;
-    margin-top: 25px;
+    min-height: auto;
+    height: auto;
+    background: radial-gradient(ellipse at 20% 20%, #38080C70, transparent 65%), var(--negro);
   }
-  .hero-points li { padding: 0 9px; }
+  .hero .hero-photo {
+    position: relative;
+    order: 1;
+    width: 100%;
+    height: clamp(210px, 71vw, 390px);
+    object-position: 100% 54%;
+    mask-image: linear-gradient(transparent, black 27%);
+    animation: none;
+  }
+  .hero-overlay, .hero-points { display: none; }
+  .hero-content { width: auto; margin: 0; padding: 36px 5% 0; }
+  .hero-content .light-eyebrow { font-size: 12px; letter-spacing: .09em; }
+  .hero-content h1 {
+    max-width: 13em;
+    font-size: clamp(2.35rem, 10.1vw, 3.65rem);
+    text-wrap: balance;
+    margin: 16px 0 24px;
+  }
+  .hero-actions { gap: 10px; }
+  .hero-actions .button {
+    flex: 1 1 146px;
+    gap: 8px;
+    padding: 0 8px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
   .trust-strip {
     grid-template-columns: repeat(2, minmax(0,1fr));
     padding: 10px 12px;
@@ -3296,8 +3308,8 @@ footer,
   .trust-strip > div { padding: 14px 8px; grid-template-columns: 26px minmax(0,1fr); gap: 3px 6px; justify-self: stretch; }
   .trust-strip > div:nth-child(odd) { border-left: 0; }
   .trust-strip > div:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .trust-strip strong { font-size: 11px; }
-  .trust-strip small { font-size: 11px; }
+  .trust-strip strong { font-size: 12px; letter-spacing: .01em; }
+  .trust-strip small { font-size: 12px; }
   .trust-icon { font-size: 23px; }
 }
 @media (max-width: 360px) {
@@ -4007,4 +4019,32 @@ body:has(.site-header) { overflow-x: clip; }
   .specialty-copy span { flex: none; }
   .specialty-copy b { padding-inline: 8px 0; }
   .specialty-copy[aria-hidden="true"], .cart-flight { display: none; }
+}
+
+/* LA ARTESA · Bloque 02 · Lectura, interacción y navegación */
+.hero-content h1 { text-wrap: balance; }
+.hero-points { color: var(--crema); font-size: 13px; }
+.category-tile-copy small { color: var(--crema); font-size: 12px; letter-spacing: .025em; }
+.category-tile-copy i { color: var(--crema); font-size: 13px; max-width: 100%; }
+.category-tile-copy b { flex-shrink: 0; }
+.category-tile:focus-visible { outline: 3px solid var(--dorado); outline-offset: 4px; }
+.site-header :focus-visible { outline: 2px solid var(--dorado); outline-offset: 2px; }
+.specialty-marquee:hover .specialty-track { animation-play-state: paused; }
+@media (max-width: 760px) {
+  .trust-strip > div { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .trust-strip .trust-icon { grid-area: auto; justify-self: start; }
+  .trust-strip :is(strong, small) { grid-column: 1; }
+  .category-tile-copy small { letter-spacing: 0; }
+  .category-tile-copy i { font-size: 12px; }
+}
+@media (max-width: 359px) {
+  .category-grid { grid-template-columns: 1fr; }
+  .trust-strip { padding-inline: 8px; }
+  .hero-content .light-eyebrow::before { display: none; }
+}
+.category-tile > img { position: absolute; inset: 0; height: 100%; }
+.category-tile .product-image-placeholder { height: 62%; padding-top: 40px; }
+@media (max-width: 760px) {
+  .category-tile .product-image-placeholder { height: 49%; padding-top: 22px; }
+  .trust-strip > div { align-content: start; }
 }

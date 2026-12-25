@@ -9,7 +9,7 @@ import { CATEGORIES } from "../data/categories";
 
 export default function HomePage() {
   usePageMeta({ title: "Inicio | La Artesa", description: "Conoce La Artesa y explora la presentación de su tienda de embutidos." });
-  const { products } = useProducts();
+  const { products, loading, error } = useProducts();
 
   const categoryHeading = useReveal<HTMLDivElement>();
   const categoriesRef = useReveal<HTMLDivElement>();
@@ -35,7 +35,6 @@ export default function HomePage() {
         <div className="hero-content">
           <span className="eyebrow light-eyebrow">FÁBRICA DE EMBUTIDOS CASEROS</span>
           <h1>El <em>sabor</em> de lo que nunca debería perderse.</h1>
-          <p>Morcilla, tasajo de venado, chorizo y salchichón elaborados en nuestra fábrica como siempre: recetas de familia y el tiempo que merece lo bien hecho.</p>
           <div className="hero-actions">
             <Link to="/catalogo" className="button button-primary">
               Ver catálogo <span aria-hidden="true">→</span>
@@ -66,7 +65,7 @@ export default function HomePage() {
 
       <section className="trust-strip" aria-label="Ventajas de La Artesa">
         <div><span className="trust-icon" aria-hidden="true">✦</span><strong>Elaboración artesanal</strong><small>Desde nuestra fábrica</small></div>
-        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Nuestras especialidades</strong><small>Morcilla, venado, chorizo y salchichón</small></div>
+        <div><span className="trust-icon" aria-hidden="true">◈</span><strong>Nuestras especialidades</strong><small>Morcilla, tasajo de venado, chorizo y salchichón</small></div>
         <div><span className="trust-icon" aria-hidden="true">✓</span><strong>Compra como invitado</strong><small>Sin registrarte</small></div>
         <div><span className="trust-icon" aria-hidden="true">⌖</span><strong>Seguimiento de pedido</strong><small>Con tu código privado</small></div>
       </section>
@@ -84,13 +83,15 @@ export default function HomePage() {
 
         <div ref={categoriesRef} className="category-grid">
           {selection.map(({ category, product: categoryProduct }, index) => {
+            const upcoming = !loading && !error && !categoryProduct;
+            const label = upcoming ? "Próximamente" : "Ver productos";
             return (
               <Link
                 to={`/catalogo?categoria=${encodeURIComponent(category)}`}
                 className={`category-tile reveal category-tile-${index + 1}`}
                 key={category}
                 data-number={String(index + 1).padStart(2, "0")}
-                aria-label={`${category} · Ver productos`}
+                aria-label={`${category} · ${label}`}
                 {...cardTilt}
               >
                 {categoryProduct?.image_url ? (
@@ -104,7 +105,7 @@ export default function HomePage() {
                 <span className="category-tile-copy">
                   <small>Especialidad de la casa</small>
                   <strong>{category}</strong>
-                  <i>Ver productos <b>↗</b></i>
+                  <i>{label} <b aria-hidden="true">↗</b></i>
                 </span>
               </Link>
             );

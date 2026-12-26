@@ -158,3 +158,25 @@
 .bo-inventory summary { cursor: pointer; min-height: 36px; }
 .bo-inventory strong,.bo-alerts { color: var(--accent); }
 .bo-alerts { padding: 14px; margin-block: 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fffaf1; }
+
+/* Bloque 06 · Contenido y mensajes */
+.bo-editor, .bo-editor label { display: grid; gap: 8px; }
+.bo-editor { gap: 18px; padding-top: 20px; }
+.bo-editor label { font-weight: 600; font-size: 14px; }
+.bo-editor label:has(input[type=checkbox]) { display: flex; align-items: center; }
+.bo-editor textarea { resize: vertical; }
+.bo-actions,.bo-entry,.bo-pair { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bo-actions { margin-block: 10px 20px; }
+.bo-pair label, .bo-actions select { flex: 1 1 180px; }
+.bo-actions .button[aria-pressed=true] { color: #fff; background: var(--night); }
+.bo-entry, .bo-letter { border-top: 1px solid var(--edge); padding: 18px 0; }
+.bo-entry { justify-content: space-between; }
+.bo-entry div { flex: 1 1 180px; }
+.bo-entry small,.bo-letter small { margin-block: 5px; color: var(--quiet); }
+.bo-letter p { white-space: pre-wrap; }
+.bo-letter summary { cursor: pointer; margin-bottom: 12px; font-size: 17px; }
+.bo-preview { width: min(320px,100%); max-height: 240px; object-fit: contain; }
+@media (max-width: 679px) {
+  .bo-side nav:has(a:nth-child(5)) { display:grid; grid-template-columns: repeat(3,1fr); }
+  .bo-actions .button { flex: 1 1 auto; }
+}

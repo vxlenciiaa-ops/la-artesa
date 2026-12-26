@@ -1,3 +1,4 @@
+import { enabled } from "../lib/content";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -7,6 +8,10 @@ const sections = [
   ["panel", "Resumen", "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"],
   ["productos", "Productos", "M12 2 2 7v10l10 5 10-5V7z M2 7l10 5 10-5 M12 12v10 M7 4.5l10 5"],
   ["pedidos", "Pedidos", "M5 3h14v19l-3.5-2-3.5 2-3.5-2L5 22z M9 8h6 M9 12h6 M9 16h3"],
+  ...(enabled ? [
+    ["contenido","Contenido","M4 20h4L21 7l-4-4L4 16z M14 6l4 4 M12 20h9"],
+    ["mensajes","Mensajes","M2 5h20v14H2z M2 5l10 8L22 5"],
+  ] : []),
 ];
 
 export default function AdminLayout({ title, children }: { title: string; children: ReactNode }) {

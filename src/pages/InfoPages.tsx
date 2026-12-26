@@ -1,10 +1,33 @@
+import { enabled, labels, useContent, usePhoto, type Entry } from "../lib/content";
+import { supabase } from "../lib/supabase";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import PageIntro from "../components/PageIntro";
 
+function StoryBlock({ entry }: {entry: Entry}) {
+  const img = usePhoto(entry.image_path);
+  return <section className="story-block">
+    {img && <img loading="lazy" src={img} alt={entry.alt} />}
+    <div><span className="eyebrow">{labels[entry.kind]}</span>
+      <h2>{entry.title}</h2><p>{entry.body}</p></div>
+  </section>;
+}
+
+function DynamicAbout() {
+  const { rows,loading,error } = useContent();
+  const sections = ["historia","equipo","obrador"].flatMap(kind=>rows.filter(r=>r.kind===kind));
+  return <main className="info-page about-page">
+    <PageIntro eyebrow="LA ARTESA" title="Quiénes somos" />
+    {loading ? <p>Cargando…</p> : error ? <p role="alert">No se pudo cargar la información.</p> :
+      sections.map(entry=><StoryBlock key={entry.id} entry={entry} />)}
+    <Link className="text-link" to="/catalogo">Pasea por la despensa →</Link>
+  </main>;
+}
+
 export function AboutPage() {
   usePageMeta({ title: "Quiénes somos | La Artesa", description: "Conoce la historia, los valores y la propuesta de La Artesa." });
+  if (enabled) return <DynamicAbout />;
   return (
     <main className="info-page about-page">
       <PageIntro eyebrow="NUESTRA HISTORIA" title="El sabor de las cosas hechas con tiempo" text="La Artesa nace de una idea sencilla: volver a disfrutar de los sabores auténticos y de las historias que hay detrás de cada producto." />
@@ -26,12 +49,27 @@ const faqs = [
 
 export function FaqPage() {
   usePageMeta({ title: "Preguntas frecuentes | La Artesa", description: "Consulta respuestas sobre el funcionamiento de la tienda de La Artesa." });
-  const [open, setOpen] = useState<number | null>(0);
+  const {rows,loading,error} = useContent();
+  const [open,setOpen] = useState<string | null>(null);
+  const items = enabled ? rows.filter(r=>r.kind==="faq") :
+    faqs.map(f=>({ id:f.question,topic:"",title:f.question,body:f.answer }));
+  const topics = [...new Set(items.map(item=>item.topic))];
   return (
     <main className="info-page faq-page">
       <PageIntro eyebrow="AQUÍ ESTAMOS" title="Preguntas frecuentes" text="Te contamos cómo funciona esta pequeña despensa de demostración." />
       <div className="faq-layout"><aside><span className="faq-aside-mark">❧</span><h2>¿Te queda alguna duda?</h2><p>Estamos aquí para ayudarte a encontrar tu sitio en la mesa.</p><Link className="text-link" to="/contacto">Escríbenos <span>→</span></Link></aside>
-        <div className="faq-list">{faqs.map((item, index) => <div className={`faq-item ${open === index ? "is-open" : ""}`} key={item.question}><button aria-expanded={open === index} onClick={() => setOpen(open === index ? null : index)}><span>{item.question}</span><i>{open === index ? "−" : "+"}</i></button>{open === index && <p>{item.answer}</p>}</div>)}</div>
+        <div className="faq-list">
+          {loading && <p>Cargando…</p>}
+          {error && <p role="alert">No se pudieron cargar las preguntas.</p>}
+          {topics.map(topic=><section key={topic}>
+            {topic && <h2>{topic}</h2>}
+            {items.filter(item=>item.topic===topic).map(item=><div className={`faq-item ${open===item.id?"is-open":""}`} key={item.id}>
+              <button aria-expanded={open===item.id} onClick={()=>setOpen(open===item.id ? null : item.id)}>
+                <span>{item.title}</span><i aria-hidden="true">{open===item.id?"−":"+"}</i></button>
+              {open===item.id && <p>{item.body}</p>}
+            </div>)}
+          </section>)}
+        </div>
       </div>
     </main>
   );
@@ -52,18 +90,40 @@ export function ShippingPage() {
 export function ContactPage() {
   usePageMeta({ title: "Contacto | La Artesa", description: "Consulta la página de contacto de La Artesa." });
   const [sent, setSent] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  async function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (!enabled) {setSent(true);return;}
+    const form = new FormData(event.currentTarget);
+    const field = (name:string)=>String(form.get(name) ?? "").trim();
+    setError("");
+    if (!field("sender") || !field("message")) {setError("Revisa el nombre y el mensaje.");return;}
+    setBusy(true);
+    try {
+      const result = await supabase.rpc("artesa_contact",{
+        p_sender:field("sender"),p_email:field("email"),p_topic:field("topic"),p_message:field("message"),
+      });
+      if(result.error)throw result.error;
+      if(result.data===true)setSent(true);
+      else setError("Demasiados intentos. Espera 15 minutos antes de volver a escribir.");
+    } catch {setError("No pudimos confirmar el envío. Conservamos el texto para que puedas reintentarlo.");}
+    finally {setBusy(false);}
+  }
   return (
     <main className="info-page contact-page">
       <PageIntro eyebrow="AQUÍ ESTAMOS" title="Hablemos alrededor de la mesa" text="Una pregunta, una sugerencia o simplemente un saludo: nos encantará leerte." />
-      <div className="contact-layout"><aside className="contact-aside"><span className="eyebrow light-eyebrow">LA ARTESA TE ESCUCHA</span><h2>Todo sabe mejor<br />cuando se comparte.</h2><p>En esta demostración, el formulario no envía ni almacena información. Solo te enseñamos cómo sería el primer paso.</p><div className="contact-decoration">❧</div></aside>
-        {sent ? <div className="contact-success"><span>✓</span><h2>Gracias por escribirnos</h2><p>Tu mensaje de demostración se ha enviado visualmente. No se ha transmitido ni almacenado ningún dato.</p><button className="text-link" onClick={() => setSent(false)}>Enviar otro mensaje <span>→</span></button></div> :
-          <form className="contact-form" onSubmit={(event) => { event.preventDefault(); setSent(true); }}>
-            <label className="form-field"><span>Tu nombre *</span><input required autoComplete="name" /></label>
-            <label className="form-field"><span>Correo electrónico *</span><input required type="email" autoComplete="email" /></label>
-            <label className="form-field"><span>¿En qué podemos ayudarte? *</span><select defaultValue="" required><option value="" disabled>Elige un tema</option><option>Una pregunta sobre producto</option><option>Envíos</option><option>Solo quería saludar</option><option>Otro asunto</option></select></label>
-            <label className="form-field"><span>Tu mensaje *</span><textarea rows={5} required /></label>
-            <button className="button button-dark" type="submit">Enviar mensaje <span>→</span></button>
-            <small>Formulario de demostración. No se envían ni guardan tus datos.</small>
+      <div className="contact-layout"><aside className="contact-aside"><span className="eyebrow light-eyebrow">LA ARTESA TE ESCUCHA</span><h2>Todo sabe mejor<br />cuando se comparte.</h2><p>{enabled ? "Espacio de pruebas. Utiliza solo datos ficticios." : "En esta demostración, el formulario no envía ni almacena información."}</p><div className="contact-decoration">❧</div></aside>
+        {sent ? <div className="contact-success"><span>✓</span><h2>Gracias por escribirnos</h2><p>{enabled ? "Mensaje guardado en la bandeja privada de pruebas." : "En esta demostración no se guardan mensajes."}</p><button className="text-link" onClick={() => setSent(false)}>Enviar otro mensaje <span>→</span></button></div> :
+          <form className="contact-form" onSubmit={send}>
+            <label className="form-field"><span>Tu nombre *</span><input required name="sender" maxLength={100} autoComplete="off" /></label>
+            <label className="form-field"><span>Correo electrónico *</span><input required name="email" maxLength={254} type="email" autoComplete="off" /></label>
+            <label className="form-field"><span>¿En qué podemos ayudarte? *</span><select name="topic" defaultValue="" required><option value="" disabled>Elige un tema</option><option>Productos</option><option>Envíos</option><option>Pedidos</option><option>Otro asunto</option></select></label>
+            <label className="form-field"><span>Tu mensaje *</span><textarea name="message" maxLength={3000} rows={5} required /></label>
+            <small>{enabled ? "El mensaje se guardará en la bandeja privada. No incluyas datos personales reales ni códigos de seguimiento." : "Formulario de demostración. No se envían ni guardan tus datos."}</small>
+            {error && <p role="alert" className="checkout-error">{error}</p>}
+            <button className="button button-dark" type="submit" disabled={busy}>{busy ? "Enviando…" : "Enviar mensaje →"}</button>
           </form>}
       </div>
     </main>

@@ -4183,3 +4183,28 @@ body:has(.pantry-search[open]) { overflow: hidden; }
 :is(.product-card,.product-detail,.mobile-purchase,.quantity-control) button:disabled {
   cursor: not-allowed; opacity: .65; transform: none;
 }
+
+/* La Artesa · Bloque 06 · Contenido y atención */
+@media(min-width: 761px) {
+  .site-footer .footer-main.no-social { grid-template-columns: 1.5fr 1fr 1fr; }
+}
+.footer-social a { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; }
+.footer-social svg { color: var(--dorado); }
+.story-block { display: flex; align-items: center; gap: 5%; background: var(--negro); color: var(--crema); margin: 0 0 32px; border-radius: 18px; overflow: hidden; }
+.story-block:nth-of-type(even) { flex-direction: row-reverse; background: white; color: var(--ink); }
+.story-block > div { flex: 1; padding: clamp(24px,5vw,72px); min-width: 0; }
+.story-block img { width: 43%; object-fit: cover; align-self: stretch; max-height: 630px; }
+.story-block .eyebrow { color: var(--dorado); text-transform: uppercase; }
+.story-block:nth-of-type(even) .eyebrow { color: #8f1018; }
+.story-block h2, .faq-list h2 { font: 600 clamp(26px,3vw,46px)/1.14 var(--serif); margin: 15px 0 20px; }
+.story-block,.story-copy,.faq-list,.bo-letter { overflow-wrap: anywhere; }
+.story-block p,.faq-list p,.story-copy p { white-space: pre-line; line-height: 1.8; }
+.story-alternative { padding: 32px 8%; }
+.faq-list h2 { font-size: 27px; }
+.faq-list section { margin-bottom: 28px; min-width: 0; }
+.faq-list .faq-item { margin-block: 10px; }
+.faq-list .faq-item button { text-align: left; }
+@media(max-width: 760px) {
+  .story-block,.story-block:nth-of-type(even) { flex-direction: column; align-items: stretch; }
+  .story-block img { width: 100%; max-height: 320px; }
+}

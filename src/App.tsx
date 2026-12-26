@@ -1,3 +1,6 @@
+import { enabled } from "./lib/content";
+import AdminContentPage from "./pages/AdminContentPage";
+import AdminInboxPage from "./pages/AdminInboxPage";
 import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import Header from "./components/Header";
@@ -78,6 +81,8 @@ export default function App() {
             }
           />
 
+          {enabled && <Route path="/admin/contenido" element={<RequireAdmin><AdminContentPage /></RequireAdmin>} />}
+          {enabled && <Route path="/admin/mensajes" element={<RequireAdmin><AdminInboxPage /></RequireAdmin>} />}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </PageTransition>

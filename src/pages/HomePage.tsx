@@ -1,3 +1,4 @@
+import { enabled, useContent, usePhoto } from "../lib/content";
 import Embers from "../components/Embers";
 import { cardTilt } from "../utils/cardTilt";
 import { useReveal } from "../hooks/useReveal";
@@ -13,6 +14,10 @@ export default function HomePage() {
 
   const categoryHeading = useReveal<HTMLDivElement>();
   const categoriesRef = useReveal<HTMLDivElement>();
+  const content = useContent();
+  const story = content.rows.find(row=>row.kind==="historia");
+  const photo = usePhoto(story?.image_path);
+  const showStory = !enabled || !!story;
   const storyRef = useReveal<HTMLElement>();
   const closingRef = useReveal<HTMLElement>();
   const selection = CATEGORIES.map(category => ({
@@ -39,7 +44,7 @@ export default function HomePage() {
             <Link to="/catalogo" className="button button-primary">
               Ver catálogo <span aria-hidden="true">→</span>
             </Link>
-            <Link to="/#origen" className="button button-gold-outline">
+            <Link to={showStory ? "/#origen" : "/quienes-somos"} className="button button-gold-outline">
               Nuestra historia <span aria-hidden="true">→</span>
             </Link>
           </div>
@@ -113,25 +118,27 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section ref={storyRef} className="story-banner reveal" id="origen">
+      <div id="origen">
+      {showStory ? <section ref={storyRef} className="story-banner reveal">
         {/* Fotografía ilustrativa de la portada. */}
         <div className="story-image">
           <img
-            src="/images/hero-embutidos-la-artesa.jpg"
-            alt=""
+            src={photo || "/images/hero-embutidos-la-artesa.jpg"}
+            alt={photo ? story?.alt : ""}
             loading="lazy"
           />
         </div>
         <div className="story-copy">
           <span className="eyebrow">DE DÓNDE VENIMOS</span>
-          <h2>Las cosas buenas<br />llevan su tiempo.</h2>
-          <p>Somos una empresa familiar dedicada a elaborar embutidos con el cuidado y la tradición de siempre.</p>
+          <h2>{story?.title || <>Las cosas buenas<br />llevan su tiempo.</>}</h2>
+          <p>{story?.body || "Somos una empresa familiar dedicada a elaborar embutidos con el cuidado y la tradición de siempre."}</p>
           <Link className="text-link" to="/quienes-somos">
             Conoce nuestra historia <span>→</span>
           </Link>
           <span className="story-seal">DESDE<br /><b>SIEMPRE</b></span>
         </div>
-      </section>
+      </section> : !content.loading && <Link className="story-alternative text-link" to="/quienes-somos">Quiénes somos →</Link>}
+      </div>
 
       <section ref={closingRef} className="closing-note reveal">
         <span className="closing-mark">❧</span>

@@ -1,3 +1,6 @@
+import { recipesEnabled } from "./lib/recipes";
+import AdminRecipesPage from "./pages/AdminRecipesPage";
+import RecipesPage from "./pages/RecipesPage";
 import { enabled } from "./lib/content";
 import AdminContentPage from "./pages/AdminContentPage";
 import AdminInboxPage from "./pages/AdminInboxPage";
@@ -54,6 +57,8 @@ export default function App() {
           <Route path="/preguntas-frecuentes" element={<FaqPage />} />
           <Route path="/contacto" element={<ContactPage />} />
 
+          {recipesEnabled && <Route path="/recetas" element={<RecipesPage />} />}
+          {recipesEnabled && <Route path="/admin/recetas" element={<RequireAdmin><AdminRecipesPage /></RequireAdmin>} />}
           {/* Administración */}
           <Route path="/admin" element={<AdminLoginPage />} />
           <Route

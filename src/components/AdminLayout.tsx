@@ -1,3 +1,4 @@
+import { recipesEnabled } from "../lib/recipes";
 import { enabled } from "../lib/content";
 import type { ReactNode } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
@@ -12,6 +13,7 @@ const sections = [
     ["contenido","Contenido","M4 20h4L21 7l-4-4L4 16z M14 6l4 4 M12 20h9"],
     ["mensajes","Mensajes","M2 5h20v14H2z M2 5l10 8L22 5"],
   ] : []),
+  ...(recipesEnabled ? [["recetas","Recetas","M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"]] : []),
 ];
 
 export default function AdminLayout({ title, children }: { title: string; children: ReactNode }) {

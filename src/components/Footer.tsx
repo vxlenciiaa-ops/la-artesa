@@ -1,9 +1,11 @@
+import { useRecipes } from "../lib/recipes";
 import { CATEGORIES } from "../data/categories";
 import { useContent, social, labels, profile } from "../lib/content";
 import { Link } from "react-router-dom";
 import Brand from "./Brand";
 
 export default function Footer() {
+  const { rows: recipes } = useRecipes(false,true);
   const { rows } = useContent();
   const links = social.map(kind => ({kind,url:profile(kind,rows.find(r=>r.kind===kind)?.body ?? "")})).filter(l=>l.url);
   const paths = {
@@ -26,6 +28,7 @@ export default function Footer() {
         <div className="footer-column">
           <h3>La tienda</h3>
           <Link to="/catalogo">Todos los productos</Link>
+          {recipes.length > 0 && <Link to="/recetas">Recetas</Link>}
           {CATEGORIES.map(category => (
             <Link key={category} to={`/catalogo?categoria=${encodeURIComponent(category)}`}>
               {category}

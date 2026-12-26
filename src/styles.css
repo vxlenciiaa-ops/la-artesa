@@ -4208,3 +4208,32 @@ body:has(.pantry-search[open]) { overflow: hidden; }
   .story-block,.story-block:nth-of-type(even) { flex-direction: column; align-items: stretch; }
   .story-block img { width: 100%; max-height: 320px; }
 }
+
+/* La Artesa · Bloque 07 · Recetario y recomendaciones */
+.recipe-book { width: min(94%, 1080px); margin: auto; padding-bottom: 65px; overflow-wrap: anywhere; }
+.recipe-book > p { text-align:center; }
+.recipe-sheet {
+  display:grid; gap: clamp(20px,4vw,48px); margin: 0 auto 36px;
+  padding: clamp(20px,4vw,52px); background: white; border: 1px solid #b99b7070;
+  box-shadow:0 12px 35px #241a170a; border-radius:18px;
+}
+.recipe-sheet > :is(img,header,footer) { grid-column:1/-1; }
+.recipe-sheet img { width:100%; aspect-ratio: 2/1; object-fit:cover; border-radius:12px; }
+.recipe-sheet header { border-bottom:1px solid #b99b7080; padding-bottom:24px; }
+.recipe-sheet header p { margin:12px 0 0; color:#8f1018; font-weight:600; }
+.recipe-sheet h2,.cart-suggestions h2,.recipe-sheet h3 {
+  font:600 clamp(1.7rem,3vw,2.6rem)/1.16 "Playfair Display",serif; letter-spacing:-.025em; margin:0;
+}
+.recipe-sheet h3 { font-size:1.45rem; }
+.recipe-sheet :is(ul,ol) { padding-left:1.25rem; margin-bottom:0; }
+.recipe-sheet li { padding-left:5px; margin-bottom:10px; line-height:1.65; }
+.recipe-sheet li::marker { color:#8f1018; font-weight:700; }
+.recipe-sheet footer { border-top:1px solid #b99b7080; padding-top:22px; background:transparent; color:#241a17; }
+.recipe-sheet footer a { display:inline-flex; align-items:center; min-height:44px; margin-right:18px; color:#8f1018; }
+.cart-suggestions { margin-top:42px; border-top:1px solid #b99b7070; padding-top:26px; }
+.cart-suggestions h2 { font-size:clamp(1.6rem,2.4vw,2rem); margin-bottom:22px; }
+.cart-suggestions > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:18px; }
+.cart-suggestions .product-card { min-width:0; overflow-wrap:anywhere; }
+.cart-suggestions .product-card-copy { padding:14px; }
+.cart-suggestions .add-button { padding-inline:6px; }
+@media(min-width:740px) { .recipe-sheet { grid-template-columns:minmax(0,2fr) minmax(0,3fr); } }

@@ -1,3 +1,5 @@
+import CartSuggestions from "../components/CartSuggestions";
+import { recipesEnabled } from "../lib/recipes";
 import { availability, inventoryEnabled, limitOf, type Availability } from "../lib/inventory";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useRef, useState } from "react";
@@ -549,6 +551,7 @@ export default function CartPage() {
           </aside>
         </div>
       )}
+      {step === 1 && items.length > 0 && recipesEnabled && inventoryEnabled && <CartSuggestions />}
     </main>
   );
 }

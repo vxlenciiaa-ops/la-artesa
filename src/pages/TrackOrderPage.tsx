@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 
+import OrderReview, { type ReviewProduct } from "../components/OrderReview";
+
 type OrderHistory = {
   status: string;
   description: string | null;
@@ -15,6 +17,8 @@ type TrackingResult = {
   status: string;
   created_at: string;
   history: OrderHistory[];
+  review_session?: string;
+  review_products?: ReviewProduct[];
 };
 
 const statusLabels: Record<string, string> = {
@@ -233,6 +237,15 @@ export default function TrackOrderPage() {
                 ))}
               </div>
             )}
+            {recoveryTest && order.status === "delivered" && order.review_session && order.review_products?.length ? (
+              <section className="order-reviews" aria-label="Valoraciones de tu compra">
+                <h3>Valora tu compra</h3>
+                <p>Una valoración por producto. En pruebas, tu opinión se guarda en privado.</p>
+                {order.review_products.map(product => (
+                  <OrderReview key={product.id} product={product} session={order.review_session!} />
+                ))}
+              </section>
+            ) : null}
           </div>
         </section>
       )}

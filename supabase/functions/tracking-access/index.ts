@@ -54,12 +54,25 @@ Deno.serve(async (req:Request)=>{
     const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
     const input=await req.json().catch(()=>null);
     const action=input?.action;
-    if(!["request","redeem","code"].includes(action)) return reply({error:"invalid"},400);
+    if(!["request","redeem","code","review"].includes(action)) return reply({error:"invalid"},400);
     const ip=req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const limit=await db.rpc("consume_rate_limit",{p_key:await hash("access-"+action+":"+ip),
       p_limit:action==="request"?5:15,p_window_seconds:900});
     if(limit.error) return reply({error:"db"},503);
     if(!limit.data) return reply({error:"limit"},429);
+    if(action==="review"){
+      const {session,product,stars,comment}=input;
+      if(typeof session!=="string" || !/^[0-9a-f]{64}$/.test(session) ||
+        typeof product!=="string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(product) ||
+        !Number.isInteger(stars) || stars<1 || stars>5 ||
+        typeof comment!=="string" || comment.length>1000 || comment.includes("\0")) {
+        return reply({result:"invalid"},400);
+      }
+      const saved=await db.rpc("artesa_review_submit",{
+        p_session:await hash("review:"+session),p_product:product,p_stars:stars,p_comment:comment.trim()
+      });
+      return saved.error ? reply({error:"db"},503) : reply({result:saved.data});
+    }
     const number=typeof input.order_number==="string"?input.order_number.trim().toUpperCase():"";
     if(action!=="redeem" && !/^[A-Z0-9-]{1,80}$/.test(number)) return reply({error:"invalid"},400);
     if(action==="request"){
@@ -84,9 +97,11 @@ Deno.serve(async (req:Request)=>{
     }
     const value=typeof input.token==="string"?input.token.trim().toLowerCase():"";
     if(!/^[0-9a-f]{64}$/.test(value)) return reply({success:false});
-    const result=await db.rpc("artesa_read_tracking",{p_number:action==="code"?number:null,
+    const session=hex(crypto.getRandomValues(new Uint8Array(32)));
+    const result=await db.rpc("artesa_tracking_reviews",{p_session:await hash("review:"+session),p_number:action==="code"?number:null,
       p_digest:await hash(action==="code"?value:"access:"+value)});
     if(result.error) return reply({error:"db"},503);
+    if(result.data?.review_products?.length) result.data.review_session=session;
     return reply(result.data?{success:true,order:result.data}:{success:false});
   } catch { return reply({error:"server"},503); }
 });

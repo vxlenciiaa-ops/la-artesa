@@ -1,3 +1,4 @@
+import { useStatusMail } from "../hooks/useStatusMail";
 import { ORDER_STATUSES, PAYMENT_STATUSES, getStatusLabel } from "../utils/adminStatus";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useEffect, useMemo, useState } from "react";
@@ -127,6 +128,7 @@ function formatAddress(address: unknown): string[] {
 
 export default function AdminOrdersPage() {
   usePageMeta({ title: "Gestión de pedidos | La Artesa", description: "Área privada para gestionar los pedidos de La Artesa.", permanentNoindex: true });
+  const { notice,sendStatus } = useStatusMail();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusHistory, setStatusHistory] = useState<OrderStatusHistory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -253,6 +255,7 @@ export default function AdminOrdersPage() {
       return;
     }
 
+    if (!payment) void sendStatus(order,value);
     setOrders((current) =>
       current.map((order) =>
         order.id === orderId ? { ...order, [field]: value } : order
@@ -335,6 +338,7 @@ export default function AdminOrdersPage() {
           </button>
         </div>
 
+        {notice && <p className="bo-alerts" role="status">{notice}</p>}
         {!loading && !error && <div className="orders-stats" aria-label="Todos los pedidos cargados">
           <div className="orders-stat-card">
             <span>Pedidos pendientes</span>

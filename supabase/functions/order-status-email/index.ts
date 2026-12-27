@@ -58,8 +58,19 @@ Deno.serve(async (req:Request)=>{
     const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await db.auth.getUser(token);
     if(error || !data.user) return reply("unauthorized",401);
-    const staff=await db.from("staff_members").select("role,active").eq("profile_id",data.user.id).maybeSingle();
-    if(staff.error || !staff.data?.active || staff.data.role!=="admin") return reply("forbidden",403);
+    // Comprobar auth.uid() en el contexto del usuario, separado del cliente de la cola.
+    const anon=Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey");
+    if(!anon) return reply("missing_client_key",503);
+    const session=createClient(url,anon,{
+      global:{headers:{Authorization:"Bearer "+token}},
+      auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+    });
+    const check=await session.rpc("is_admin");
+    if(check.error || typeof check.data!=="boolean") {
+      console.warn("order-status-email: is_admin",check.error?.code ?? "invalid_result");
+      return reply("admin_check_failed",503);
+    }
+    if(!check.data) return reply("not_admin",403);
     const input=await req.json().catch(()=>null);
     if(!input || !Object.hasOwn(input,"order_id") || (input.order_id!==null &&
        (typeof input.order_id!=="string" || !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(input.order_id)))) return reply("invalid",400);

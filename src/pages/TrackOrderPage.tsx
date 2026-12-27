@@ -1,5 +1,6 @@
 import { usePageMeta } from "../hooks/usePageMeta";
-import { useState } from "react";
+import { recoveryTest } from "../lib/trackingAccess";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -33,44 +34,52 @@ export default function TrackOrderPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [access,setAccess] = useState(() => recoveryTest && window.location.hash.startsWith("#acceso=")
+    ? window.location.hash.slice(8) || "invalid" : "");
+  const [email,setEmail] = useState("");
+  const [recover,setRecover] = useState(false);
+  const [sent,setSent] = useState(false);
+  const resultRef = useRef<HTMLElement>(null);
+
+  useEffect(()=>{
+    if (access) window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
+  },[access]);
+  useEffect(()=>{ if (order) resultRef.current?.focus(); },[order]);
+
+  function switchMode() {
+    setError(""); setSent(false); setOrder(null); setTrackingCode("");
+    setAccess(""); setRecover(!recover);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    setError("");
-    setOrder(null);
-    setLoading(true);
-
+    if(loading) return;
+    setError(""); setOrder(null); setLoading(true);
+    const number=orderNumber.trim().toUpperCase();
+    const code=trackingCode.trim().toLowerCase();
     try {
-      const { data, error: functionError } =
-        await supabase.functions.invoke("track-order", {
-          body: {
-            order_number: orderNumber.trim().toUpperCase(),
-            tracking_code: trackingCode.trim().toLowerCase(),
-          },
-        });
-
-      if (functionError) {
-        throw functionError;
+      const body=access ? {action:"redeem",token:access} :
+        recover ? {action:"request",order_number:number,email:email.trim()} :
+        {action:"code",order_number:number,token:code};
+      const {data,error:failure}=recoveryTest
+        ? await supabase.functions.invoke("tracking-access",{body})
+        : await supabase.functions.invoke("track-order",{body:{order_number:number,tracking_code:code}});
+      if(failure) {
+        setError(failure.context?.status===429 ? "Demasiados intentos. Espera 15 minutos." :
+          "No se pudo completar la consulta. Inténtalo de nuevo.");
+        return;
       }
-
-      if (!data?.success || !data?.order) {
-        throw new Error(
-          data?.error || "No se pudo encontrar el pedido."
-        );
+      if(recover && data?.received) {
+        setSent(true); setEmail(""); return;
       }
-
-      setOrder(data.order);
-    } catch (err) {
-      console.error("Error consultando pedido:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "No se pudo consultar el pedido."
-      );
-    } finally {
-      setLoading(false);
-    }
+      if(!data?.success || !data.order) {
+        setError(access ? "Este enlace ya se usó, ha caducado o no es válido. Solicita otro." :
+          "Revisa el número de pedido y el código de seguimiento.");
+        return;
+      }
+      setOrder(data.order); setAccess(""); setTrackingCode("");
+    } catch { setError("No se pudo completar la consulta. Inténtalo de nuevo."); }
+    finally { setLoading(false); }
   }
 
   return (
@@ -110,7 +119,7 @@ export default function TrackOrderPage() {
                 <span className="tracking-card-kicker">
                   TU PEDIDO, AL DÍA
                 </span>
-                <h2>Consulta tu envío</h2>
+                <h2>{access ? "Acceso privado" : recover ? "Recuperar acceso" : "Consulta tu envío"}</h2>
               </div>
 
               <span className="tracking-card-symbol" aria-hidden="true">
@@ -119,54 +128,39 @@ export default function TrackOrderPage() {
             </div>
 
             <p className="tracking-card-description">
-              Introduce los datos que recibiste al realizar tu compra.
+              {access ? "Pulsa el botón para consultar el pedido una sola vez. Tu código original seguirá funcionando." :
+                recover ? "Introduce el número de pedido y el correo que usaste al comprar." :
+                "Introduce los datos que recibiste al realizar tu compra."}
             </p>
 
-            <form className="tracking-form" onSubmit={handleSubmit}>
-              <div className="tracking-field">
-                <label htmlFor="orderNumber">
-                  Número de pedido
-                </label>
-                <input
-                  id="orderNumber"
-                  type="text"
-                  value={orderNumber}
-                  onChange={(event) => setOrderNumber(event.target.value)}
-                  placeholder="LA-123456-ABCDEF"
-                  autoComplete="off"
-                  required
-                />
-              </div>
-
-              <div className="tracking-field">
-                <label htmlFor="trackingCode">
-                  Código de seguimiento
-                </label>
-                <input
-                  id="trackingCode"
-                  type="text"
-                  value={trackingCode}
-                  onChange={(event) => setTrackingCode(event.target.value)}
-                  placeholder="Introduce tu código"
-                  minLength={64}
-                  maxLength={64}
-                  autoComplete="off"
-                  required
-                />
-                <span className="tracking-field-help">
-                  Encontrarás ambos datos en la confirmación de tu pedido.
-                </span>
-              </div>
-
-              <button
-                className="tracking-submit"
-                type="submit"
-                disabled={loading}
-              >
-                <span>{loading ? "Consultando pedido..." : "Consultar mi pedido"}</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </form>
+            {sent ? <p className="tracking-sent" role="status">Si los datos coinciden, recibirás un enlace de un solo uso. Caduca en 15 minutos. Revisa también la carpeta de spam.</p> :
+              <form className="tracking-form" onSubmit={handleSubmit}>
+                {!access && <>
+                  <div className="tracking-field">
+                    <label htmlFor="orderNumber">Número de pedido</label>
+                    <input id="orderNumber" value={orderNumber} onChange={event=>setOrderNumber(event.target.value)}
+                      placeholder="LA-123456-ABCDEF" autoComplete="off" maxLength={80} required />
+                  </div>
+                  {recover ? <div className="tracking-field">
+                    <label htmlFor="accessEmail">Correo del pedido</label>
+                    <input id="accessEmail" type="email" autoComplete="email" maxLength={254} required
+                      value={email} onChange={event=>setEmail(event.target.value)}/>
+                  </div> : <div className="tracking-field">
+                    <label htmlFor="trackingCode">Código de seguimiento</label>
+                    <input id="trackingCode" type="text" value={trackingCode}
+                      onChange={event=>setTrackingCode(event.target.value)} placeholder="Introduce tu código"
+                      minLength={64} maxLength={64} autoComplete="off" required />
+                    <span className="tracking-field-help">Encontrarás ambos datos en la confirmación de tu pedido.</span>
+                  </div>}
+                </>}
+                <button className="tracking-submit" type="submit" disabled={loading}>
+                  <span>{loading ? "Un momento…" : access ? "Ver mi pedido" : recover ? "Enviar enlace" : "Consultar mi pedido"}</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+              </form>}
+            {recoveryTest && <button className="tracking-switch" type="button" disabled={loading} onClick={switchMode}>
+              {access ? "Solicitar otro enlace" : recover ? "Volver al código de seguimiento" : "He perdido mi código"}
+            </button>}
 
             {error && (
               <p className="tracking-error" role="alert">
@@ -188,7 +182,7 @@ export default function TrackOrderPage() {
       </section>
 
       {order && (
-        <section className="tracking-result-section">
+        <section ref={resultRef} tabIndex={-1} aria-label="Resultado del seguimiento" className="tracking-result-section">
           <div className="tracking-result" data-status={order.status}>
             <div className="tracking-result-heading">
               <span className="tracking-eyebrow">

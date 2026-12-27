@@ -11,6 +11,14 @@ import { supabase } from "../lib/supabase";
 
 const SHIPPING = 5.9;
 
+function CopyValue({value,label}:{value:string;label:string}) {
+  const [result,setResult]=useState("");
+  return <button className="tracking-switch" type="button" onClick={async()=>{
+    try { await navigator.clipboard.writeText(value); setResult("Copiado"); }
+    catch { setResult("Selecciona el texto y cópialo manualmente"); }
+  }}>{label}<span aria-live="polite">{result && " · "+result}</span></button>;
+}
+
 export default function CartPage() {
   usePageMeta({ title: "Carrito y compra | La Artesa", description: "Revisa los artículos del carrito y el proceso de compra.", permanentNoindex: true });
   const {
@@ -149,11 +157,13 @@ export default function CartPage() {
         <p>
           Número de pedido: <strong>{orderNumber}</strong>
         </p>
+        <CopyValue value={orderNumber} label="Copiar número de pedido"/>
         <div className="tracking-code-confirmation">
           <p>
             <strong>Tu código privado de seguimiento</strong>
           </p>
           <strong className="tracking-code-value">{trackingCode}</strong>
+          <CopyValue value={trackingCode} label="Copiar código privado"/>
           <p>
             Guarda este código. Lo necesitarás junto con el número de pedido
             para consultar su estado. Por seguridad, no podremos volver a
